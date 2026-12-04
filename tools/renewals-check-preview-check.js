@@ -20,9 +20,9 @@
 // replaces where the kind needs it), shows a refusal as it comes, polls renewals_fix_state and
 // reloads the tab; Brokers lists every broker, filters on name, id and address, shows "none" and
 // the fix box for the one with no address; restarting a broker reads both tabs again.
-// ?as=renewalsonly (Renewals only, fixing not switched on): the hint line on both tabs and no input
-// anywhere. ?as=requester (Request and Renewals, fixing on, no Fix in
-// HubSpot tick): no hint and no input. ?as=requestonly (no Renewals tick): neither item, no call.
+// ?as=renewalsonly (Renewals only, fixing not switched on): links only, no input anywhere and no
+// line saying fixing is off. ?as=requester (Request and Renewals, fixing on, no Fix in
+// HubSpot tick): no input. ?as=requestonly (no Renewals tick): neither item, no call.
 if (typeof window === "undefined") {
   // ---------- node: build the check page and run it in a headless Chromium.
   const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process"), url = require("url");
@@ -234,8 +234,7 @@ if (typeof window === "undefined") {
     check("came back empty", fixLine(exRow("880000115")) === "Fixed in HubSpot by pat.example@dyce-energy.co.uk on 01/12/2026, but the next load still had it empty. Check the record in HubSpot.", fixLine(exRow("880000115")));
     check("a bounce that came back", fixLine(exRow("80003")) === "Fixed in HubSpot by pat.example@dyce-energy.co.uk on 02/12/2026, but the next load still had the bounced address. Check the record in HubSpot.", fixLine(exRow("80003")));
     check("no fix line where there is no fix", !$(".rc-state", one));
-    const off = $("#rcExOff");
-    check(FIX_ON ? "no switched-off hint" : "the switched-off hint", FIX_ON ? off.hidden : !off.hidden && txt(off) === "Fixing from the hub is not switched on yet; use Open in HubSpot.", txt(off));
+    check("no line saying fixing is off", !/not switched on/.test(txt($("#rcExTitle").closest("section"))), txt($("#rcExTitle").closest("section")).slice(0, 300));
     if (!MAY_FIX) {
       check("no input anywhere when may_fix is false", !$$("#rcEx input").length && !$$("#rcEx button").some((b) => txt(b) === "Save"), $$("#rcEx input").length);
       return true;
@@ -286,8 +285,7 @@ if (typeof window === "undefined") {
     item("brokers").click();
     if (!(await until(() => $$("#rcBr tbody tr").length))) { check("the Brokers table is drawn", false, txt($("#rcBr")).slice(0, 300)); return; }
     check("opening Brokers reads it once", calls("renewals_broker_overview").length === 1, calls("renewals_broker_overview").length);
-    const off = $("#rcBrOff");
-    check(FIX_ON ? "Brokers: no switched-off hint" : "Brokers: the switched-off hint", FIX_ON ? off.hidden : !off.hidden && txt(off) === "Fixing from the hub is not switched on yet; use Open in HubSpot.", txt(off));
+    check("Brokers: no line saying fixing is off", !/not switched on/.test(txt($("#rcBrTitle").closest("section"))), txt($("#rcBrTitle").closest("section")).slice(0, 300));
     check("the Brokers heading, and only its section shows", txt($("#rcBrTitle")) === "Brokers" && !$("#rcBrTitle").closest("section").hidden && $("#rcExTitle").closest("section").hidden);
     const heads = $$("#rcBr thead th").map(txt).join("|");
     check("the columns", heads === "Broker ID|Broker|Address renewals uses|Broker emails (30 days)|Copies (30 days)", heads);

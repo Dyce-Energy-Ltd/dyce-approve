@@ -147,7 +147,6 @@
       try {
         const r = await api("renewals_exceptions");
         if (gen !== rwGen) return;
-        $("rcExOff").hidden = !(r && r.fix_on === false);
         const list = $("rcEx"); list.textContent = "";
         const ps = r && Array.isArray(r.problems) ? r.problems : [];
         if (!ps.length) { list.append(emptyLine("Nothing in the next 30 days will go wrong.")); return; }
@@ -197,7 +196,6 @@
       try {
         const r = await api("renewals_broker_overview");
         if (gen !== rwGen) return;
-        $("rcBrOff").hidden = !(r && r.fix_on === false);
         rcBrokers = r && Array.isArray(r.brokers) ? r.brokers : [];
         const box = $("rcBr"); box.textContent = ""; rcBrRows = [];
         if (!rcBrokers.length) { box.append(emptyLine("No brokers found.")); filterBrokers(); return; }
@@ -234,7 +232,7 @@
     function resetRenewalsCheck() {
       rcBrokers = []; rcBrRows = []; rcExLoaded = false; rcBrLoaded = false;
       for (const id of ["rcEx", "rcBr"]) { $(id).textContent = ""; $(id).append(emptyLine("Loading…")); }
-      $("rcExOff").hidden = true; $("rcBrOff").hidden = true; $("rcBrCount").hidden = true; $("rcBrCount").textContent = "";
+      $("rcBrCount").hidden = true; $("rcBrCount").textContent = "";
       $("rcBrSearch").value = "";
       $("rcExBtn").disabled = false; $("rcBrBtn").disabled = false;
     }
