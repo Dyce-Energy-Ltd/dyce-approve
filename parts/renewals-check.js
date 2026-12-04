@@ -193,7 +193,7 @@
       { key: "name", label: "Broker", cls: "", first: 1 },
       { key: "address", label: "Address renewals uses", cls: "", first: 1 },
       { key: "emails", label: "Broker emails (30 days)", cls: "n", first: -1 },
-      { key: "copies", label: "Copies (30 days)", cls: "n", first: -1 },
+      { key: "copies", label: "CC on customer notices (30 days)", cls: "n", first: -1 },
     ];
     let rcBrSort = { key: "id", dir: 1 };
     function rcBrCompare(key) {
