@@ -109,7 +109,9 @@
       }
       if (gen === rwGen) reload();
     }
-    // Whether a row offers the box: the person may fix, the record is known, and no fix is on its way or waiting.
+    // Whether a row offers the box: the person may fix, the record is known, it has a field a write
+    // can clear (the database gives none, and says why, where the HubSpot field is not empty or the
+    // deal is not won), and no fix is on its way or waiting.
     const rcMayOfferFix = (mayFix, recordId, field, f) => mayFix === true && recordId != null && !!field && (!f || RC_FIX_AGAIN.includes(f.state));
 
     // Exceptions: one row per record to fix, the emails it affects under it.
@@ -132,6 +134,8 @@
       }
       left.append(ul);
       const links = rcLinks(p.links); if (links) left.append(links);
+      // Why a write cannot clear it (the database's sentence, as text).
+      if (p.why) left.append(el("div", "rw-why rc-why", p.why));
       const words = rcFixWords(p.kind, p.fix); if (words) left.append(el("div", "rw-why rc-state", words));
       if (rcMayOfferFix(mayFix, p.record_id, p.field, p.fix)) {
         const fix = { kind: p.kind, object: p.object, record_id: String(p.record_id), field: p.field };
@@ -170,9 +174,11 @@
       else {
         addr.append(el("div", "", "none"));
         const links = rcLinks(b.links); if (links) addr.append(links);
+        // A Primary Email that is not empty, yet not usable: no box, and the database's why.
+        if (b.why) addr.append(el("div", "rw-why rc-why", b.why));
         const words = rcFixWords("broker_no_address", b.fix); if (words) addr.append(el("div", "rw-why rc-state", words));
         const cs = Array.isArray(b.company_ids) ? b.company_ids : [];
-        if (cs.length === 1 && rcMayOfferFix(mayFix, cs[0], "primary_email", b.fix)) {
+        if (cs.length === 1 && !b.why && rcMayOfferFix(mayFix, cs[0], "primary_email", b.fix)) {
           addr.append(rcFixBox({ kind: "broker_no_address", object: "company", record_id: String(cs[0]), field: "primary_email", broker_id: Number(b.broker_id) }, "Primary Email", loadBrokerOverview));
         }
       }

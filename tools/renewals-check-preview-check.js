@@ -14,12 +14,14 @@
 // renewals_broker_overview call; opening Exceptions makes one renewals_exceptions call and opening
 // Brokers one renewals_broker_overview call (each tab is read when its own item is first shown).
 // ?as=admin (every tick, fixing on, may_fix true): both items under Renewals; one Exceptions row
-// per problem with the exact titles and fix state lines; a fix box only where the record is known,
-// the fix may be made and no fix is on its way or waiting; Save sends the row's kind, object,
+// per problem with the exact titles and fix state lines; the database's why under a row that has
+// one, with no box; a fix box only where the record and field are known, the fix may be made and
+// no fix is on its way or waiting; Save sends the row's kind, object,
 // record_id (every digit of an id over 2^53), field and the typed value (with broker_id or
 // replaces where the kind needs it), shows a refusal as it comes, polls renewals_fix_state and
 // reloads the tab; Brokers lists every broker, filters on name, id and address, shows "none" and
-// the fix box for the one with no address; restarting a broker reads both tabs again.
+// the fix box for the one with no address, and why and no box for the one whose Primary Email is
+// not usable; restarting a broker reads both tabs again.
 // ?as=renewalsonly (Renewals only, fixing not switched on): links only, no input anywhere and no
 // line saying fixing is off. ?as=requester (Request and Renewals, fixing on, no Fix in
 // HubSpot tick): no input. ?as=requestonly (no Renewals tick): neither item, no call.
@@ -94,6 +96,9 @@ if (typeof window === "undefined") {
   const company = (id) => ({ label: `Company ${id}`, url: `https://hubspot.example.test/record/0-2/${id}` });
   const mail = (send_day, days_before, audience, n, effect) => ({ send_day, days_before, audience, contract_id: `99000${n}`, mpxn: `19000000${n}`, fuel: "Electricity", contract_end_date: "2027-03-02", effect });
   const PAT = "pat.example@dyce-energy.co.uk";
+  // The database's why for a row a write cannot clear (renewals.problems_ahead, broker_overview).
+  const WHY_WON = "The deal is not at a won stage in HubSpot, so renewals has no customer address for it.";
+  const WHY_PRIMARY = "The company's Primary Email is not one usable email address. Correct it in HubSpot.";
   const problems = [
     { kind: "broker_no_address", object: "company", record_id: "80001", field: "primary_email", links: [link("0-2", "80001")],
       broker_id: 99801, broker_name: "Example Brokers One", customer_name: null, current_value: null, first_day: "2026-12-14", company_ids: ["80001"],
@@ -125,18 +130,23 @@ if (typeof window === "undefined") {
     { kind: "customer_no_email", object: "deal", record_id: "880000113", field: "contact_email", links: [link("0-3", "880000113")],
       broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Nine", current_value: null, first_day: "2026-12-24", company_ids: [],
       emails: [mail("2026-12-24", 30, "customer", 8113, "customer notice not sent")],
-      fix: { fix_id: 7, status: "refused", by: PAT, at: "2026-12-03T15:01:00+00:00", message: "HubSpot already holds other@customer.example.test.", state: "refused" } },
+      fix: { fix_id: 7, status: "refused", by: PAT, at: "2026-12-03T15:01:00+00:00", message: "HubSpot already holds a different value, so nothing was changed. Check the record in HubSpot.", state: "refused" } },
     { kind: "customer_no_email", object: "deal", record_id: "880000115", field: "contact_email", links: [link("0-3", "880000115")],
       broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Ten", current_value: null, first_day: "2026-12-28", company_ids: [],
       emails: [mail("2026-12-28", 30, "customer", 8115, "customer notice not sent")],
       fix: { fix_id: 8, status: "done", by: PAT, at: "2026-12-01T09:00:00+00:00", message: null, state: "came_back_empty" } },
+    { kind: "customer_no_email", object: "deal", record_id: "880000116", field: null, links: [link("0-3", "880000116")],
+      why: WHY_WON,
+      broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Eleven", current_value: null, first_day: "2026-12-29", company_ids: [],
+      emails: [mail("2026-12-29", 30, "customer", 8116, "customer notice not sent")], fix: null },
   ];
   const brokers = [
     { broker_id: 99801, broker_name: "Example Brokers One", email_address: null, in_broker_list: true, stopped: false, broker_emails: 2, copies: 1, company_ids: ["80001"], links: [link("0-2", "80001")], fix: null },
     { broker_id: 800, broker_name: "Example Brokers Many", email_address: "many@broker.example.test", in_broker_list: false, stopped: false, broker_emails: 1, copies: 0,
       company_ids: ["80004", "80005"], links: [company("80004"), company("80005")], fix: null },
     { broker_id: 99806, broker_name: "Example Brokers Six", email_address: "six@broker.example.test", in_broker_list: true, stopped: true, broker_emails: 0, copies: 0, company_ids: ["80006"], links: [link("0-2", "80006")], fix: null },
-    { broker_id: 0, broker_name: "Direct", email_address: "direct@dyce.example.test", in_broker_list: true, stopped: false, broker_emails: 0, copies: 0, company_ids: [], links: [], fix: null },
+    { broker_id: 99808, broker_name: "Example Brokers Eight", email_address: null, in_broker_list: true, stopped: false, broker_emails: 0, copies: 0, company_ids: ["80008"],
+      links: [link("0-2", "80008")], why: WHY_PRIMARY, fix: null },
   ];
   let nextFix = 101, polls = 0;
   const fixes = {};
@@ -230,10 +240,15 @@ if (typeof window === "undefined") {
     // Fix state lines.
     check("waiting for the load", fixLine(exRow("880000107")) === "Fixed in HubSpot by pat.example@dyce-energy.co.uk on 03/12/2026, waiting for the next HubSpot load (daily, about 11:00 UTC).", fixLine(exRow("880000107")));
     check("on its way", fixLine(exRow("880000112")) === "Sent to HubSpot by pat.example@dyce-energy.co.uk, 16:00 on 03/12/2026.", fixLine(exRow("880000112")));
-    check("refused shows the message", fixLine(exRow("880000113")) === "HubSpot already holds other@customer.example.test.", fixLine(exRow("880000113")));
+    check("refused shows the message", fixLine(exRow("880000113")) === "HubSpot already holds a different value, so nothing was changed. Check the record in HubSpot.", fixLine(exRow("880000113")));
     check("came back empty", fixLine(exRow("880000115")) === "Fixed in HubSpot by pat.example@dyce-energy.co.uk on 01/12/2026, but the next load still had it empty. Check the record in HubSpot.", fixLine(exRow("880000115")));
     check("a bounce that came back", fixLine(exRow("80003")) === "Fixed in HubSpot by pat.example@dyce-energy.co.uk on 02/12/2026, but the next load still had the bounced address. Check the record in HubSpot.", fixLine(exRow("80003")));
     check("no fix line where there is no fix", !$(".rc-state", one));
+    // A row a write cannot clear: the database's why, as text, under it; the link is still there.
+    const whyRow = exRow("880000116");
+    check("a row with why shows it, with its link", whyRow && txt($(".rc-why", whyRow)) === WHY_WON && $(".rc-links a", whyRow) && !$(".rc-why", whyRow).children.length, whyRow && txt(whyRow).slice(0, 300));
+    check("no why line on a row that has none", !$(".rc-why", one) && !$(".rc-why", exRow("880000113")));
+    check("a row with why has no input", whyRow && !inputs(whyRow).length);
     check("no line saying fixing is off", !/not switched on/.test(txt($("#rcExTitle").closest("section"))), txt($("#rcExTitle").closest("section")).slice(0, 300));
     if (!MAY_FIX) {
       check("no input anywhere when may_fix is false", !$$("#rcEx input").length && !$$("#rcEx button").some((b) => txt(b) === "Save"), $$("#rcEx input").length);
@@ -242,6 +257,7 @@ if (typeof window === "undefined") {
     // Where a box is offered.
     check("a box where the record is known and nothing is on its way", inputs(one).length === 1 && inputs(exRow(BIG)).length === 1 && inputs(exRow("80003")).length === 1 && inputs(exRow("880000113")).length === 1 && inputs(exRow("880000115")).length === 1);
     check("no box while waiting or on its way, or with no record", !inputs(exRow("880000107")).length && !inputs(exRow("880000112")).length && !inputs(exRows().find((r) => txt($(".t", r)) === TITLE.many)).length);
+    check("a row with a field still shows the box, one with why does not", inputs(exRow("880000115")).length === 1 && !inputs(exRow("880000116")).length);
     const lab = (r) => { const i = inputs(r)[0]; return i && i.labels && i.labels[0] ? txt(i.labels[0]) : ""; };
     check("each box is labelled with its field", lab(one) === "Primary Email" && lab(exRow(BIG)) === "Broker ID" && lab(exRow("880000113")) === "Contact Email" && lab(exRow("80003")) === "New Primary Email", [lab(one), lab(exRow(BIG)), lab(exRow("880000113")), lab(exRow("80003"))].join(","));
     // A refusal is shown as it comes.
@@ -289,9 +305,11 @@ if (typeof window === "undefined") {
     check("the Brokers heading, and only its section shows", txt($("#rcBrTitle")) === "Brokers" && !$("#rcBrTitle").closest("section").hidden && $("#rcExTitle").closest("section").hidden);
     const heads = $$("#rcBr thead th").map(txt).join("|");
     check("the columns", heads === "Broker ID|Broker|Address renewals uses|Broker emails (30 days)|Copies (30 days)", heads);
-    check("every broker is listed, in the order given", brRows().map((r) => r.dataset.broker).join(",") === "99801,800,99806,0", brRows().map((r) => r.dataset.broker).join(","));
+    check("every broker is listed, in the order given", brRows().map((r) => r.dataset.broker).join(",") === "99801,800,99806,99808", brRows().map((r) => r.dataset.broker).join(","));
     const cells = (id) => $$("td", brRow(id)).map(txt);
-    check("ids from the values given", cells("99801")[0] === "99801" && cells("0")[0] === "0", cells("0").join("|"));
+    check("ids from the values given", cells("99801")[0] === "99801" && cells("99808")[0] === "99808", cells("99808").join("|"));
+    check("a broker whose Primary Email is not usable shows why and its link", txt($(".rc-why", brRow("99808"))) === WHY_PRIMARY && $("a", brRow("99808")), txt(brRow("99808")));
+    check("no why line on a broker that has none", !$(".rc-why", brRow("99801")));
     check("no address shows none", /^none/.test(cells("99801")[2]), cells("99801")[2]);
     check("the counts", cells("99801")[3] === "2" && cells("99801")[4] === "1", cells("99801").join("|"));
     check("Stopped and Not in the broker list", /Stopped/.test(cells("99806")[1]) && /Not in the broker list/.test(cells("800")[1]) && !/Stopped|Not in the broker list/.test(cells("99801")[1]), cells("99806")[1] + " | " + cells("800")[1]);
@@ -300,6 +318,7 @@ if (typeof window === "undefined") {
     check("an address: no link and no box", !$("a", brRow("99806")) && !$("input", brRow("99806")) && !$("input", brRow("800")));
     if (MAY_FIX) check("the fix box for the one with no address", $$("input", brRow("99801")).length === 1 && $("input", brRow("99801")).labels[0].textContent === "Primary Email");
     else check("no input when may_fix is false", !$$("#rcBr input:not([type=search])").length, $$("#rcBr input").length);
+    check("no box for the broker with why", !$("input", brRow("99808")));
     // The search.
     const s = $("#rcBrSearch");
     type(s, "six"); check("search by name", brRows().map((r) => r.dataset.broker).join(",") === "99806", brRows().map((r) => r.dataset.broker).join(","));
