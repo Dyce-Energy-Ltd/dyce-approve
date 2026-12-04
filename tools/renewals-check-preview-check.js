@@ -304,7 +304,7 @@ if (typeof window === "undefined") {
     check("Brokers: no line saying fixing is off", !/not switched on/.test(txt($("#rcBrTitle").closest("section"))), txt($("#rcBrTitle").closest("section")).slice(0, 300));
     check("the Brokers heading, and only its section shows", txt($("#rcBrTitle")) === "Brokers" && !$("#rcBrTitle").closest("section").hidden && $("#rcExTitle").closest("section").hidden);
     const heads = $$("#rcBr thead th .rc-sort-label").map(txt).join("|");
-    check("the columns", heads === "Broker ID|Broker|Address renewals uses|Broker emails (30 days)|Copies (30 days)", heads);
+    check("the columns", heads === "Broker ID|Broker|Address renewals uses|Broker emails (30 days)|CC on customer notices (30 days)", heads);
     check("every broker is listed, in broker id order", brRows().map((r) => r.dataset.broker).join(",") === "800,99801,99806,99808", brRows().map((r) => r.dataset.broker).join(","));
     const sortState = () => $$("#rcBr thead th").map((th) => th.dataset.sort + ":" + th.getAttribute("aria-sort") + ":" + txt($(".rc-sort-arrow", th))).join(" ");
     check("Broker ID is marked as the sort, lowest first", sortState() === "id:ascending:▲ name:none:↕ address:none:↕ emails:none:↕ copies:none:↕", sortState());
