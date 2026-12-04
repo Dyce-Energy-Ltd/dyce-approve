@@ -997,6 +997,33 @@ class CommittedPagesTests(unittest.TestCase):
                 failed = [c for c in result["results"] if not c["ok"]]
                 self.assertEqual(failed, [], json.dumps(failed, indent=1, ensure_ascii=False))
 
+    def test_renewals_check_preview_in_a_browser(self):
+        # Broker Emails > Renewals > Exceptions and Brokers in the preview hub, driven by
+        # tools/renewals-check-preview-check.js, which builds its own check page from the preview
+        # and runs it in a headless Chromium for each person (it answers the four actions itself).
+        node = shutil.which("node")
+        browser = next((b for b in BROWSERS if b and Path(b).is_file()), None)
+        if node is None or browser is None:
+            self.skipTest("needs node and a Chromium browser (set DV_BROWSER to one)")
+        for path in (ROOT / "parts" / "renewals-check.js", ROOT / "parts" / "renewals-check.css",
+                     ROOT / "tools" / "renewals-check-preview-check.js"):
+            self.assertEqual(path.read_text(encoding="utf-8").count(chr(0x2014)), 0, path.name)
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(ASSETS, tmp / "assets")
+        shutil.copytree(ROOT / "parts", tmp / "parts")
+        shutil.copytree(ROOT / "vendor", tmp / "vendor")
+        shutil.copytree(ROOT / "pricing", tmp / "pricing")
+        shutil.copytree(ROOT / "dpf", tmp / "dpf")
+        shutil.copy(ROOT / "hub.src.html", tmp / "hub.src.html")
+        (tmp / "tools").mkdir()
+        shutil.copy(ROOT / "tools" / "preview-stub.js", tmp / "tools" / "preview-stub.js")
+        r = run_build(tmp, "--preview")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([node, str(ROOT / "tools" / "renewals-check-preview-check.js"), str(tmp / "preview" / "hub.html")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=600, env={**os.environ, "DV_BROWSER": browser})
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+
     def test_send_html_only_forwards_to_the_hub(self):
         page = (ROOT / "send.html").read_text(encoding="utf-8")
         self.assertIn('<meta http-equiv="refresh" content="0; url=hub.html">', page)
