@@ -917,6 +917,32 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
 
 
 
+/* Renewals Exceptions and Brokers: links, the fix box and the brokers table (parts/renewals-check.css). No status colours. */
+/* Broker Emails > Renewals > Exceptions and Brokers (parts/renewals-check.js). Dashboard mode on the
+   hub's tokens: ink and muted text on white, hairline rules, magenta only as the hover rule the
+   other lists use. State is carried by the words in the .state badges, never by a colour. */
+.rc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; line-height: 20px; }
+.rc-links a { color: var(--ink); font-weight: 800; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.rc-links a:hover { text-decoration-thickness: 2px; }
+.rc-links a:focus-visible { outline: 3px solid var(--brand-magenta); outline-offset: 2px; }
+.rc-fix { display: grid; gap: 8px; margin-top: 10px; max-width: 480px; }
+.rc-fix .actions { margin: 0; }
+.rc-fix .msg:empty { display: none; }
+.rc-search { max-width: 480px; margin-top: 14px; }
+.rc-tablewrap { overflow-x: auto; margin-top: 8px; border-top: 1px solid var(--hairline); }
+table.rc-table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 20px; }
+.rc-table th, .rc-table td { padding: 10px 12px; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; }
+.rc-table thead th { font-size: 10px; line-height: 14px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase; color: var(--muted); vertical-align: bottom; }
+.rc-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.rc-table .id { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-table .nm { font-weight: 800; overflow-wrap: anywhere; }
+.rc-table .em { overflow-wrap: anywhere; min-width: 220px; }
+.rc-table .state { display: inline-block; margin: 4px 6px 0 0; }
+.rc-table tbody tr > * { transition: background-color 160ms ease, box-shadow 160ms ease; }
+.rc-table tbody tr:hover > * { background: var(--magenta-tint); }
+.rc-table tbody tr:hover > :first-child { box-shadow: inset 4px 0 0 var(--brand-magenta); }
+
+
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .rail { position: static; height: auto; overflow: visible; }
@@ -1108,6 +1134,19 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
             <p class="hint" style="margin:6px 0 0">A stopped broker gets no broker emails and is not copied on customer notices. Their customers still get their 60 and 30 day notices.</p>
             <div class="msg" id="rwStopMsg" role="status" hidden></div>
             <div class="list" id="rwStopped"><div class="empty">Loading…</div></div>
+          </section>
+          <section class="rw-section" data-item="exceptions" aria-labelledby="rcExTitle">
+            <div class="recent-head"><h2 id="rcExTitle" style="font-size:23px;line-height:30px;font-weight:800;margin:0">What will go wrong in the next 30 days</h2><button type="button" class="btn ghost small" id="rcExBtn">Refresh</button></div>
+            <p class="hint" style="margin:6px 0 0">One row for each HubSpot record to put right, with the emails it affects under it. The list is read from the last HubSpot load (daily, about 11:00 UTC), so a fix shows as waiting until the next load brings it in. Stopped brokers and stopped emails, and the broker emails of Direct contracts, are not listed: they are meant not to go.</p>
+            <div class="list" id="rcEx"><div class="empty">Loading…</div></div>
+          </section>
+
+          <section class="rw-section" data-item="brokers" aria-labelledby="rcBrTitle">
+            <div class="recent-head"><h2 id="rcBrTitle" style="font-size:23px;line-height:30px;font-weight:800;margin:0">Brokers</h2><button type="button" class="btn ghost small" id="rcBrBtn">Refresh</button></div>
+            <p class="hint" style="margin:6px 0 0">Every broker, with the address renewals uses and what they get in the next 30 days. Most emails first. A broker with no address has Open in HubSpot.</p>
+            <div class="field rc-search"><label for="rcBrSearch">Search brokers</label><input type="search" id="rcBrSearch" placeholder="Search name, id or address" autocomplete="off"></div>
+            <p class="hint" id="rcBrCount" hidden></p>
+            <div id="rcBr"><div class="empty">Loading…</div></div>
           </section>
           <p class="hint" style="margin-top:34px">Broker and customer names, addresses and meters are read from the database after you sign in and are never saved in this page.</p>
         </div>
@@ -3666,7 +3705,9 @@ function formChanges(items, held, typed) {
               { id: "bounced", label: "Bounced addresses", group: "Price emails", need: REQUEST },
               { id: "next", label: "Next 10 days", group: "Renewals", need: RENEWALS },
               { id: "sent", label: "Recently sent", group: "Renewals", need: RENEWALS },
-              { id: "stopped", label: "Stopped brokers", group: "Renewals", need: RENEWALS }],
+              { id: "stopped", label: "Stopped brokers", group: "Renewals", need: RENEWALS },
+              { id: "exceptions", label: "Exceptions", group: "Renewals", need: RENEWALS },
+              { id: "brokers", label: "Brokers", group: "Renewals", need: RENEWALS }],
       render: renderBrokerEmails },
     { id: "dna_viewer", label: "DNA Viewer", allowed: (t) => t.some((c) => c.startsWith("dna_viewer.")),
       items: [{ id: "search", label: "Search", need: DV_VIEW }, { id: "reporting", label: "Reporting", need: DV_VIEW },
@@ -4813,11 +4854,12 @@ function formChanges(items, held, typed) {
       });
     });
     // A broker stop or restart changes the stopped list, the picker and the rows going out.
-    function afterBrokerChange() { loadStopped(); loadPicker(); loadUpcoming(); }
+    function afterBrokerChange() { loadStopped(); loadPicker(); loadUpcoming(); rcAfterBrokerChange(); }
     $("rwUpBtn").addEventListener("click", () => { sayIn("rwUpMsg", ""); loadUpcoming(); });
     $("rwSentBtn").addEventListener("click", () => { sayIn("rwSentMsg", ""); loadSent(false); });
     $("rwOlderBtn").addEventListener("click", () => loadSent(true));
     $("rwStopBtn").addEventListener("click", () => { sayIn("rwStopMsg", ""); loadStopped(); loadPicker(); });
+    // Exceptions and Brokers are not read here: each is read when its own item is first shown (rcShow).
     function loadRenewals() { rwLoaded = true; loadUpcoming(); loadSent(false); loadStopped(); loadPicker(); }
     // On sign-out nothing from the renewals items stays in the page, and answers still on their way are dropped.
     function resetRenewals() {
@@ -4825,7 +4867,258 @@ function formChanges(items, held, typed) {
       for (const id of ["rwUp", "rwSent", "rwStopped"]) { $(id).textContent = ""; $(id).append(emptyLine("Loading…")); }
       for (const id of ["rwPickMsg", "rwUpMsg", "rwSentMsg", "rwStopMsg", "rwGoLive", "rwBanner"]) { $(id).textContent = ""; $(id).hidden = true; }
       $("rwOlderBtn").hidden = true; $("rwSearch").value = ""; $("rwPick").textContent = ""; $("rwPickAsk").textContent = ""; $("rwPickStop").disabled = true;
+      resetRenewalsCheck();
     }
+
+    // ---------- Exceptions and Brokers: what will go wrong in the next 30 days, and every broker
+    // with the address renewals uses, each with Open in HubSpot and, for someone with the Fix in
+    // HubSpot tick while fixing is on, a box that writes the one field (parts/renewals-check.js,
+    // inlined by build.py, so it uses this scope's helpers, api, explain and rwGen).
+    // The answers come from renewals.web_action: renewals_exceptions, renewals_broker_overview,
+    // renewals_fix and renewals_fix_state. The database checks the tick, the switch, the value and
+    // that the record still needs fixing; its sentence is shown as it comes. Record ids arrive as
+    // text and are kept as text: a HubSpot id can be over 2^53. Nothing is kept after sign-out.
+    let rcBrokers = [], rcBrRows = [], rcFixSeq = 0;
+    // Each tab is read the first time its own item is shown (each answer reads about 4.4 s of
+    // renewal rows), not when any Renewals item opens.
+    let rcExLoaded = false, rcBrLoaded = false;
+    const RC_FIELD = { primary_email: "Primary Email", broker_id: "Broker ID", contact_email: "Contact Email" };
+    const RC_STATE = { on_its_way: "Sent to HubSpot", waiting_for_load: "Waiting for load", came_back_empty: "Fix again", refused: "Refused", failed: "Failed" };
+    // A fix box is offered again only once the last fix has finished without taking.
+    const RC_FIX_AGAIN = ["came_back_empty", "refused", "failed"];
+    const RC_POLL_MS = 3000, RC_POLL_FOR_MS = 60000;
+    const rcBroker = (id, name) => `Broker ${id}${name ? ` (${name})` : ""}`;
+    const rcCap = (s) => { const t = String(s || ""); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+    // The problem in words, with what to do in HubSpot.
+    function rcTitle(p) {
+      const id = String(p.broker_id ?? "");
+      switch (p.kind) {
+        case "broker_no_address": return `${rcBroker(id, p.broker_name)} has no email address. In HubSpot, open their company and fill in Primary Email.`;
+        case "deal_no_broker": return "This deal has no broker. In HubSpot, open the deal and fill in Broker ID.";
+        case "customer_no_email": return `${p.customer_name || "The customer"} has no email address. In HubSpot, open the deal and fill in Contact Email.`;
+        case "broker_bounced": return `Emails to ${p.current_value || "the broker's address"} have bounced. In HubSpot, open ${p.broker_name || `Broker ${id}`}'s company and correct Primary Email.`;
+        case "no_rate": return "No out-of-contract rate for this meter's region. Tell Phil Brook.";
+        case "broker_record_unclear": {
+          const n = Array.isArray(p.company_ids) ? p.company_ids.length : 0;
+          return `Broker ${id} is on ${n ? plural(n, "company", "companies") : "no company"} in HubSpot, so the hub cannot tell which to fix. Open them in HubSpot and sort it out there.`;
+        }
+        default: return p.kind;
+      }
+    }
+    // The line under a row for its last fix. A bounce fix that came back still holds the bounced address.
+    function rcFixWords(kind, f) {
+      if (!f) return "";
+      switch (f.state) {
+        case "on_its_way": return `Sent to HubSpot by ${f.by}, ${hmOn(f.at)}.`;
+        case "waiting_for_load": return `Fixed in HubSpot by ${f.by} on ${ukDay(f.at)}, waiting for the next HubSpot load (daily, about 11:00 UTC).`;
+        case "came_back_empty": return kind === "broker_bounced"
+          ? `Fixed in HubSpot by ${f.by} on ${ukDay(f.at)}, but the next load still had the bounced address. Check the record in HubSpot.`
+          : `Fixed in HubSpot by ${f.by} on ${ukDay(f.at)}, but the next load still had it empty. Check the record in HubSpot.`;
+        case "refused": return f.message || "Refused.";
+        case "failed": return f.message || "Failed.";
+        default: return "";
+      }
+    }
+    // Open in HubSpot: each link the database gives, https only, in a new tab with no opener or referrer.
+    function rcLinks(links) {
+      const box = el("div", "rc-links");
+      for (const l of Array.isArray(links) ? links : []) {
+        const href = safeLink(l && l.url); if (!href) continue;
+        const a = el("a", "", (l && l.label) || "Open in HubSpot"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+        box.append(a);
+      }
+      return box.childElementCount ? box : null;
+    }
+
+    // The fix box: a labelled input and Save. fix holds kind, object, record_id, field and, where the
+    // kind needs them, replaces and broker_id; reload draws the tab again once the fix has an answer.
+    function rcFixBox(fix, label, reload) {
+      const id = `rcFix${++rcFixSeq}`, gen = rwGen;
+      const box = el("div", "rc-fix");
+      const f = el("div", "field"); const l = el("label", "", label); l.htmlFor = id;
+      const input = document.createElement("input"); input.id = id; input.autocomplete = "off";
+      if (fix.field === "broker_id") { input.type = "text"; input.inputMode = "numeric"; } else input.type = "email";
+      f.append(l, input);
+      const acts = el("div", "actions"); const save = el("button", "btn small", "Save"); save.type = "button";
+      save.setAttribute("aria-label", `Save ${label} on HubSpot ${fix.object} ${fix.record_id}`);
+      acts.append(save);
+      const out = el("div", "msg"); out.setAttribute("role", "status");
+      box.append(f, acts, out);
+      const run = async () => {
+        if (save.disabled) return;
+        const args = { kind: fix.kind, object: fix.object, record_id: fix.record_id, field: fix.field, value: input.value.trim() };
+        if (fix.replaces != null) args.replaces = fix.replaces;
+        if (fix.broker_id != null) args.broker_id = fix.broker_id;
+        save.disabled = true; input.disabled = true; out.textContent = "Saving…";
+        let r;
+        try { r = await api("renewals_fix", args); }
+        catch (err) {
+          if (gen !== rwGen || (err && err.signedOut)) return;
+          out.textContent = explain(err); save.disabled = false; input.disabled = false; input.focus();
+          return;
+        }
+        if (gen !== rwGen) return;
+        out.textContent = "Sent to HubSpot. Waiting for its answer…";
+        rcWatch(r && r.fix_id, out, gen, reload);
+      };
+      save.addEventListener("click", run);
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+      return box;
+    }
+    // Asks after one fix every 3 seconds until HubSpot has answered or a minute has gone, then draws the tab again.
+    async function rcWatch(fixId, out, gen, reload) {
+      const until = Date.now() + RC_POLL_FOR_MS;
+      while (Number.isInteger(fixId) && Date.now() < until) {
+        await new Promise((res) => setTimeout(res, RC_POLL_MS));
+        if (gen !== rwGen) return;
+        try {
+          const rs = await api("renewals_fix_state", { fix_ids: [fixId] });
+          if (gen !== rwGen) return;
+          const s = (Array.isArray(rs) ? rs : []).find((x) => x && x.fix_id === fixId);
+          if (s && s.status === "done") { out.textContent = "HubSpot has it."; break; }
+          if (s && (s.status === "refused" || s.status === "failed")) { out.textContent = s.message || (s.status === "refused" ? "Refused." : "Failed."); break; }
+        } catch (err) {
+          if (gen !== rwGen || (err && err.signedOut)) return;
+          out.textContent = explain(err);
+        }
+      }
+      if (gen === rwGen) reload();
+    }
+    // Whether a row offers the box: the person may fix, the record is known, it has a field a write
+    // can clear (the database gives none, and says why, where the HubSpot field is not empty or the
+    // deal is not won), and no fix is on its way or waiting.
+    const rcMayOfferFix = (mayFix, recordId, field, f) => mayFix === true && recordId != null && !!field && (!f || RC_FIX_AGAIN.includes(f.state));
+
+    // Exceptions: one row per record to fix, the emails it affects under it.
+    function exceptionRow(p, mayFix) {
+      const row = el("div", "row"); const left = el("div");
+      row.dataset.kind = p.kind || ""; if (p.record_id != null) row.dataset.record = String(p.record_id);
+      left.append(el("div", "t", rcTitle(p)));
+      const ems = Array.isArray(p.emails) ? p.emails : [];
+      left.append(el("div", "d", [
+        p.broker_id != null ? rcBroker(String(p.broker_id), p.broker_name) : "",
+        // customer_no_email names the customer in its title already.
+        p.customer_name && p.kind !== "customer_no_email" ? `Customer: ${p.customer_name}` : "",
+        p.first_day ? `Affects ${plural(ems.length, "email", "emails")}, the first on ${dayLabel(p.first_day)}` : "",
+        p.record_id != null && p.object ? `HubSpot ${p.object} ${p.record_id}` : "",
+      ].filter(Boolean).join(" · ")));
+      const ul = el("ul", "rw-contracts"); ul.setAttribute("aria-label", plural(ems.length, "email", "emails"));
+      for (const e of ems) {
+        ul.append(el("li", "", `${rcCap(e.effect)}: ` + [dayLabel(e.send_day), e.days_before != null ? `${e.days_before} days` : "",
+          e.mpxn || "no meter", e.fuel || "", e.contract_end_date ? `ends ${ukDate(e.contract_end_date)}` : ""].filter(Boolean).join(" · ")));
+      }
+      left.append(ul);
+      const links = rcLinks(p.links); if (links) left.append(links);
+      // Why a write cannot clear it (the database's sentence, as text).
+      if (p.why) left.append(el("div", "rw-why rc-why", p.why));
+      const words = rcFixWords(p.kind, p.fix); if (words) left.append(el("div", "rw-why rc-state", words));
+      if (rcMayOfferFix(mayFix, p.record_id, p.field, p.fix)) {
+        const fix = { kind: p.kind, object: p.object, record_id: String(p.record_id), field: p.field };
+        if (p.kind === "broker_bounced") fix.replaces = p.current_value;
+        if (p.kind === "broker_no_address" && p.broker_id != null) fix.broker_id = Number(p.broker_id);
+        left.append(rcFixBox(fix, p.kind === "broker_bounced" ? "New Primary Email" : (RC_FIELD[p.field] || p.field), loadExceptions));
+      }
+      row.append(left, el("span", "state", p.fix && RC_STATE[p.fix.state] ? RC_STATE[p.fix.state] : (p.kind === "no_rate" ? "Tell Phil Brook" : "To fix")));
+      return row;
+    }
+    async function loadExceptions() {
+      const gen = rwGen; rcExLoaded = true; $("rcExBtn").disabled = true;
+      try {
+        const r = await api("renewals_exceptions");
+        if (gen !== rwGen) return;
+        const list = $("rcEx"); list.textContent = "";
+        const ps = r && Array.isArray(r.problems) ? r.problems : [];
+        if (!ps.length) { list.append(emptyLine("Nothing in the next 30 days will go wrong.")); return; }
+        for (const p of ps) list.append(exceptionRow(p, r.may_fix));
+      } catch (err) {
+        if (gen !== rwGen || (err && err.signedOut)) return;
+        const list = $("rcEx"); list.textContent = ""; list.append(emptyLine(explain(err)));
+      } finally { if (gen === rwGen) $("rcExBtn").disabled = false; }
+    }
+
+    // Brokers: every broker, with the address renewals uses. The rows are made once a load and
+    // hidden by the search, so a value typed in a fix box survives a search.
+    function brokerRow(b, mayFix) {
+      const tr = document.createElement("tr"); const id = String(b.broker_id ?? "");
+      tr.dataset.broker = id;
+      const who = el("td"); who.append(el("div", "nm", b.broker_name || `Broker ${id}`));
+      if (b.stopped) who.append(el("span", "state", "Stopped"));
+      if (b.in_broker_list === false) who.append(el("span", "state", "Not in the broker list"));
+      const addr = el("td", "em");
+      if (b.email_address) addr.textContent = b.email_address;
+      else {
+        addr.append(el("div", "", "none"));
+        const links = rcLinks(b.links); if (links) addr.append(links);
+        // A Primary Email that is not empty, yet not usable: no box, and the database's why.
+        if (b.why) addr.append(el("div", "rw-why rc-why", b.why));
+        const words = rcFixWords("broker_no_address", b.fix); if (words) addr.append(el("div", "rw-why rc-state", words));
+        const cs = Array.isArray(b.company_ids) ? b.company_ids : [];
+        if (cs.length === 1 && !b.why && rcMayOfferFix(mayFix, cs[0], "primary_email", b.fix)) {
+          addr.append(rcFixBox({ kind: "broker_no_address", object: "company", record_id: String(cs[0]), field: "primary_email", broker_id: Number(b.broker_id) }, "Primary Email", loadBrokerOverview));
+        }
+      }
+      tr.append(el("td", "id", id), who, addr, el("td", "n", String(b.broker_emails ?? 0)), el("td", "n", String(b.copies ?? 0)));
+      return tr;
+    }
+    function filterBrokers() {
+      const q = $("rcBrSearch").value.trim().toLowerCase();
+      let shown = 0;
+      for (const { b, tr } of rcBrRows) {
+        const hit = !q || String(b.broker_id ?? "").includes(q) || (b.broker_name || "").toLowerCase().includes(q) || (b.email_address || "").toLowerCase().includes(q);
+        tr.hidden = !hit; if (hit) shown++;
+      }
+      const none = $("rcBr").querySelector(".rc-none"); if (none) none.hidden = shown > 0 || !rcBrRows.length;
+      const count = $("rcBrCount");
+      count.hidden = !rcBrRows.length;
+      count.textContent = shown === rcBrRows.length ? plural(rcBrRows.length, "broker", "brokers") + "." : `Showing ${shown} of ${plural(rcBrRows.length, "broker", "brokers")}.`;
+    }
+    async function loadBrokerOverview() {
+      const gen = rwGen; rcBrLoaded = true; $("rcBrBtn").disabled = true;
+      try {
+        const r = await api("renewals_broker_overview");
+        if (gen !== rwGen) return;
+        rcBrokers = r && Array.isArray(r.brokers) ? r.brokers : [];
+        const box = $("rcBr"); box.textContent = ""; rcBrRows = [];
+        if (!rcBrokers.length) { box.append(emptyLine("No brokers found.")); filterBrokers(); return; }
+        const wrap = el("div", "rc-tablewrap"); const table = el("table", "rc-table");
+        const head = document.createElement("thead"); const hr = document.createElement("tr");
+        for (const [t, cls] of [["Broker ID", ""], ["Broker", ""], ["Address renewals uses", ""], ["Broker emails (30 days)", "n"], ["Copies (30 days)", "n"]]) { const th = el("th", cls, t); th.scope = "col"; hr.append(th); }
+        head.append(hr);
+        const body = document.createElement("tbody");
+        for (const b of rcBrokers) { const tr = brokerRow(b, r.may_fix); rcBrRows.push({ b, tr }); body.append(tr); }
+        table.append(head, body); wrap.append(table);
+        const none = emptyLine("No broker matches that search."); none.classList.add("rc-none"); none.hidden = true;
+        box.append(wrap, none);
+        filterBrokers();
+      } catch (err) {
+        if (gen !== rwGen || (err && err.signedOut)) return;
+        rcBrokers = []; rcBrRows = [];
+        const box = $("rcBr"); box.textContent = ""; box.append(emptyLine(explain(err))); filterBrokers();
+      } finally { if (gen === rwGen) $("rcBrBtn").disabled = false; }
+    }
+    $("rcBrSearch").addEventListener("input", filterBrokers);
+    $("rcExBtn").addEventListener("click", loadExceptions);
+    $("rcBrBtn").addEventListener("click", loadBrokerOverview);
+    // From show(): the tab whose item is shown is read the first time only; Refresh reads it again.
+    function rcShow(item) {
+      if (item === "exceptions" && !rcExLoaded) loadExceptions();
+      if (item === "brokers" && !rcBrLoaded) loadBrokerOverview();
+    }
+    // From afterBrokerChange: a broker stopped or restarted changes both tabs, so a tab already read is read again.
+    function rcAfterBrokerChange() {
+      if (rcExLoaded) loadExceptions();
+      if (rcBrLoaded) loadBrokerOverview();
+    }
+    // On sign-out (from resetRenewals, after rwGen is bumped, so a fix still being watched stops).
+    function resetRenewalsCheck() {
+      rcBrokers = []; rcBrRows = []; rcExLoaded = false; rcBrLoaded = false;
+      for (const id of ["rcEx", "rcBr"]) { $(id).textContent = ""; $(id).append(emptyLine("Loading…")); }
+      $("rcBrCount").hidden = true; $("rcBrCount").textContent = "";
+      $("rcBrSearch").value = "";
+      $("rcExBtn").disabled = false; $("rcBrBtn").disabled = false;
+    }
+
 
     // ---------- start
     // The picker offers only times the database will accept: from now, up to 30 days ahead.
@@ -4840,7 +5133,7 @@ function formChanges(items, held, typed) {
     }
     // Shows one menu item's sections, loading its group's lists the first time, as send.html
     // loaded them at sign-in (Price emails) or when its Renewal emails tab was first opened.
-    const GROUP = { new: "price", recent: "price", bounced: "price", next: "renewals", sent: "renewals", stopped: "renewals" };
+    const GROUP = { new: "price", recent: "price", bounced: "price", next: "renewals", sent: "renewals", stopped: "renewals", exceptions: "renewals", brokers: "renewals" };
     function show(item) {
       const group = GROUP[item];
       $("be").hidden = false;
@@ -4849,6 +5142,7 @@ function formChanges(items, held, typed) {
       if (item !== "new") sayAgain("");
       if (group === "price" && signedIn && !priceLoaded) { priceLoaded = true; (async () => { await loadBrokers(); loadRecent(); loadBounced(); })(); }
       if (group === "renewals" && signedIn && !rwLoaded) loadRenewals();
+      if (group === "renewals" && signedIn) rcShow(item);
     }
     // On sign-out nothing typed by this person, and nothing read from the database, stays in the page.
     function reset() {
