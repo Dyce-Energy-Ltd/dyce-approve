@@ -185,6 +185,52 @@
       tr.append(el("td", "id", id), who, addr, el("td", "n", String(b.broker_emails ?? 0)), el("td", "n", String(b.copies ?? 0)));
       return tr;
     }
+    // How the Brokers table is sorted: a column and a direction, broker id lowest first to start.
+    // Kept when the tab is read again, reset on sign-out. A first click sorts the counts most first
+    // and the others lowest or A to Z first; a second click reverses. Ties stay in broker id order.
+    const RC_BR_COLS = [
+      { key: "id", label: "Broker ID", cls: "", first: 1 },
+      { key: "name", label: "Broker", cls: "", first: 1 },
+      { key: "address", label: "Address renewals uses", cls: "", first: 1 },
+      { key: "emails", label: "Broker emails (30 days)", cls: "n", first: -1 },
+      { key: "copies", label: "Copies (30 days)", cls: "n", first: -1 },
+    ];
+    let rcBrSort = { key: "id", dir: 1 };
+    function rcBrCompare(key) {
+      const name = (b) => b.broker_name || `Broker ${b.broker_id ?? ""}`;
+      switch (key) {
+        case "name": return (a, b) => name(a).localeCompare(name(b), "en-GB", { sensitivity: "base" });
+        // A broker with no address sorts after every address.
+        case "address": return (a, b) => (!a.email_address) - (!b.email_address) || String(a.email_address || "").localeCompare(String(b.email_address || ""), "en-GB", { sensitivity: "base" });
+        case "emails": return (a, b) => Number(a.broker_emails ?? 0) - Number(b.broker_emails ?? 0);
+        case "copies": return (a, b) => Number(a.copies ?? 0) - Number(b.copies ?? 0);
+        default: return (a, b) => Number(a.broker_id) - Number(b.broker_id);
+      }
+    }
+    // Moves the rows already made (so a value typed in a fix box survives) and marks the headings.
+    function sortBrokers() {
+      const body = $("rcBr").querySelector("tbody"); if (!body) return;
+      const cmp = rcBrCompare(rcBrSort.key), dir = rcBrSort.dir;
+      rcBrRows.sort((x, y) => dir * cmp(x.b, y.b) || Number(x.b.broker_id) - Number(y.b.broker_id));
+      for (const { tr } of rcBrRows) body.append(tr);
+      for (const th of $("rcBr").querySelectorAll("thead th")) {
+        const on = th.dataset.sort === rcBrSort.key;
+        th.setAttribute("aria-sort", on ? (dir > 0 ? "ascending" : "descending") : "none");
+        th.querySelector(".rc-sort-arrow").textContent = on ? (dir > 0 ? "▲" : "▼") : "↕";
+      }
+    }
+    function sortHead(col) {
+      const th = el("th", col.cls); th.scope = "col"; th.dataset.sort = col.key;
+      const btn = el("button", "rc-sort"); btn.type = "button";
+      const arrow = el("span", "rc-sort-arrow"); arrow.setAttribute("aria-hidden", "true");
+      btn.append(el("span", "rc-sort-label", col.label), arrow);
+      btn.addEventListener("click", () => {
+        rcBrSort = rcBrSort.key === col.key ? { key: col.key, dir: -rcBrSort.dir } : { key: col.key, dir: col.first };
+        sortBrokers();
+      });
+      th.append(btn);
+      return th;
+    }
     function filterBrokers() {
       const q = $("rcBrSearch").value.trim().toLowerCase();
       let shown = 0;
@@ -207,13 +253,14 @@
         if (!rcBrokers.length) { box.append(emptyLine("No brokers found.")); filterBrokers(); return; }
         const wrap = el("div", "rc-tablewrap"); const table = el("table", "rc-table");
         const head = document.createElement("thead"); const hr = document.createElement("tr");
-        for (const [t, cls] of [["Broker ID", ""], ["Broker", ""], ["Address renewals uses", ""], ["Broker emails (30 days)", "n"], ["Copies (30 days)", "n"]]) { const th = el("th", cls, t); th.scope = "col"; hr.append(th); }
+        for (const col of RC_BR_COLS) hr.append(sortHead(col));
         head.append(hr);
         const body = document.createElement("tbody");
         for (const b of rcBrokers) { const tr = brokerRow(b, r.may_fix); rcBrRows.push({ b, tr }); body.append(tr); }
         table.append(head, body); wrap.append(table);
         const none = emptyLine("No broker matches that search."); none.classList.add("rc-none"); none.hidden = true;
         box.append(wrap, none);
+        sortBrokers();
         filterBrokers();
       } catch (err) {
         if (gen !== rwGen || (err && err.signedOut)) return;
@@ -236,7 +283,7 @@
     }
     // On sign-out (from resetRenewals, after rwGen is bumped, so a fix still being watched stops).
     function resetRenewalsCheck() {
-      rcBrokers = []; rcBrRows = []; rcExLoaded = false; rcBrLoaded = false;
+      rcBrokers = []; rcBrRows = []; rcExLoaded = false; rcBrLoaded = false; rcBrSort = { key: "id", dir: 1 };
       for (const id of ["rcEx", "rcBr"]) { $(id).textContent = ""; $(id).append(emptyLine("Loading…")); }
       $("rcBrCount").hidden = true; $("rcBrCount").textContent = "";
       $("rcBrSearch").value = "";
