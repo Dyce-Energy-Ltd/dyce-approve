@@ -3,6 +3,9 @@
     // that the record still needs fixing; its sentence is shown as it comes. Record ids arrive as
     // text and are kept as text: a HubSpot id can be over 2^53. Nothing is kept after sign-out.
     let rcBrokers = [], rcBrRows = [], rcFixSeq = 0;
+    // Each tab is read the first time its own item is shown (each answer reads about 4.4 s of
+    // renewal rows), not when any Renewals item opens.
+    let rcExLoaded = false, rcBrLoaded = false;
     const RC_FIELD = { primary_email: "Primary Email", broker_id: "Broker ID", contact_email: "Contact Email" };
     const RC_STATE = { on_its_way: "Sent to HubSpot", waiting_for_load: "Waiting for load", came_back_empty: "Fix again", refused: "Refused", failed: "Failed" };
     // A fix box is offered again only once the last fix has finished without taking.
@@ -117,7 +120,8 @@
       const ems = Array.isArray(p.emails) ? p.emails : [];
       left.append(el("div", "d", [
         p.broker_id != null ? rcBroker(String(p.broker_id), p.broker_name) : "",
-        p.customer_name ? `Customer: ${p.customer_name}` : "",
+        // customer_no_email names the customer in its title already.
+        p.customer_name && p.kind !== "customer_no_email" ? `Customer: ${p.customer_name}` : "",
         p.first_day ? `Affects ${plural(ems.length, "email", "emails")}, the first on ${dayLabel(p.first_day)}` : "",
         p.record_id != null && p.object ? `HubSpot ${p.object} ${p.record_id}` : "",
       ].filter(Boolean).join(" · ")));
@@ -139,7 +143,7 @@
       return row;
     }
     async function loadExceptions() {
-      const gen = rwGen; $("rcExBtn").disabled = true;
+      const gen = rwGen; rcExLoaded = true; $("rcExBtn").disabled = true;
       try {
         const r = await api("renewals_exceptions");
         if (gen !== rwGen) return;
@@ -189,10 +193,11 @@
       count.textContent = shown === rcBrRows.length ? plural(rcBrRows.length, "broker", "brokers") + "." : `Showing ${shown} of ${plural(rcBrRows.length, "broker", "brokers")}.`;
     }
     async function loadBrokerOverview() {
-      const gen = rwGen; $("rcBrBtn").disabled = true;
+      const gen = rwGen; rcBrLoaded = true; $("rcBrBtn").disabled = true;
       try {
         const r = await api("renewals_broker_overview");
         if (gen !== rwGen) return;
+        $("rcBrOff").hidden = !(r && r.fix_on === false);
         rcBrokers = r && Array.isArray(r.brokers) ? r.brokers : [];
         const box = $("rcBr"); box.textContent = ""; rcBrRows = [];
         if (!rcBrokers.length) { box.append(emptyLine("No brokers found.")); filterBrokers(); return; }
@@ -215,11 +220,21 @@
     $("rcBrSearch").addEventListener("input", filterBrokers);
     $("rcExBtn").addEventListener("click", loadExceptions);
     $("rcBrBtn").addEventListener("click", loadBrokerOverview);
+    // From show(): the tab whose item is shown is read the first time only; Refresh reads it again.
+    function rcShow(item) {
+      if (item === "exceptions" && !rcExLoaded) loadExceptions();
+      if (item === "brokers" && !rcBrLoaded) loadBrokerOverview();
+    }
+    // From afterBrokerChange: a broker stopped or restarted changes both tabs, so a tab already read is read again.
+    function rcAfterBrokerChange() {
+      if (rcExLoaded) loadExceptions();
+      if (rcBrLoaded) loadBrokerOverview();
+    }
     // On sign-out (from resetRenewals, after rwGen is bumped, so a fix still being watched stops).
     function resetRenewalsCheck() {
-      rcBrokers = []; rcBrRows = [];
+      rcBrokers = []; rcBrRows = []; rcExLoaded = false; rcBrLoaded = false;
       for (const id of ["rcEx", "rcBr"]) { $(id).textContent = ""; $(id).append(emptyLine("Loading…")); }
-      $("rcExOff").hidden = true; $("rcBrCount").hidden = true; $("rcBrCount").textContent = "";
+      $("rcExOff").hidden = true; $("rcBrOff").hidden = true; $("rcBrCount").hidden = true; $("rcBrCount").textContent = "";
       $("rcBrSearch").value = "";
       $("rcExBtn").disabled = false; $("rcBrBtn").disabled = false;
     }

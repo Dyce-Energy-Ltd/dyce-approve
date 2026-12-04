@@ -815,6 +815,7 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
           <section class="rw-section" data-item="brokers" aria-labelledby="rcBrTitle">
             <div class="recent-head"><h2 id="rcBrTitle" style="font-size:23px;line-height:30px;font-weight:800;margin:0">Brokers</h2><button type="button" class="btn ghost small" id="rcBrBtn">Refresh</button></div>
             <p class="hint" style="margin:6px 0 0">Every broker, with the address renewals uses and what they get in the next 30 days. Most emails first. A broker with no address has Open in HubSpot.</p>
+            <p class="hint" id="rcBrOff" hidden>Fixing from the hub is not switched on yet; use Open in HubSpot.</p>
             <div class="field rc-search"><label for="rcBrSearch">Search brokers</label><input type="search" id="rcBrSearch" placeholder="Search name, id or address" autocomplete="off"></div>
             <p class="hint" id="rcBrCount" hidden></p>
             <div id="rcBr"><div class="empty">Loading…</div></div>
@@ -2069,12 +2070,13 @@ const DPF_IMPORT = {{DPF_IMPORT}};
       });
     });
     // A broker stop or restart changes the stopped list, the picker and the rows going out.
-    function afterBrokerChange() { loadStopped(); loadPicker(); loadUpcoming(); }
+    function afterBrokerChange() { loadStopped(); loadPicker(); loadUpcoming(); rcAfterBrokerChange(); }
     $("rwUpBtn").addEventListener("click", () => { sayIn("rwUpMsg", ""); loadUpcoming(); });
     $("rwSentBtn").addEventListener("click", () => { sayIn("rwSentMsg", ""); loadSent(false); });
     $("rwOlderBtn").addEventListener("click", () => loadSent(true));
     $("rwStopBtn").addEventListener("click", () => { sayIn("rwStopMsg", ""); loadStopped(); loadPicker(); });
-    function loadRenewals() { rwLoaded = true; loadUpcoming(); loadSent(false); loadStopped(); loadPicker(); loadExceptions(); loadBrokerOverview(); }
+    // Exceptions and Brokers are not read here: each is read when its own item is first shown (rcShow).
+    function loadRenewals() { rwLoaded = true; loadUpcoming(); loadSent(false); loadStopped(); loadPicker(); }
     // On sign-out nothing from the renewals items stays in the page, and answers still on their way are dropped.
     function resetRenewals() {
       rwGen++; rwLoaded = false; rwNext = null; rwBrokers = [];
@@ -2112,6 +2114,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
       if (item !== "new") sayAgain("");
       if (group === "price" && signedIn && !priceLoaded) { priceLoaded = true; (async () => { await loadBrokers(); loadRecent(); loadBounced(); })(); }
       if (group === "renewals" && signedIn && !rwLoaded) loadRenewals();
+      if (group === "renewals" && signedIn) rcShow(item);
     }
     // On sign-out nothing typed by this person, and nothing read from the database, stays in the page.
     function reset() {

@@ -10,14 +10,18 @@
 // renewals_fix, renewals_fix_state), shaped as renewals.web_action gives them, over the stub's
 // answers; every other call goes to the stub. Every name, address and id is made up.
 //
+// Every person with Renewals opens on Next 10 days: that makes no renewals_exceptions or
+// renewals_broker_overview call; opening Exceptions makes one renewals_exceptions call and opening
+// Brokers one renewals_broker_overview call (each tab is read when its own item is first shown).
 // ?as=admin (every tick, fixing on, may_fix true): both items under Renewals; one Exceptions row
 // per problem with the exact titles and fix state lines; a fix box only where the record is known,
 // the fix may be made and no fix is on its way or waiting; Save sends the row's kind, object,
 // record_id (every digit of an id over 2^53), field and the typed value (with broker_id or
 // replaces where the kind needs it), shows a refusal as it comes, polls renewals_fix_state and
 // reloads the tab; Brokers lists every broker, filters on name, id and address, shows "none" and
-// the fix box for the one with no address. ?as=renewalsonly (Renewals only, fixing not switched on):
-// the hint line and no input anywhere. ?as=requester (Request and Renewals, fixing on, no Fix in
+// the fix box for the one with no address; restarting a broker reads both tabs again.
+// ?as=renewalsonly (Renewals only, fixing not switched on): the hint line on both tabs and no input
+// anywhere. ?as=requester (Request and Renewals, fixing on, no Fix in
 // HubSpot tick): no hint and no input. ?as=requestonly (no Renewals tick): neither item, no call.
 if (typeof window === "undefined") {
   // ---------- node: build the check page and run it in a headless Chromium.
@@ -34,7 +38,7 @@ if (typeof window === "undefined") {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "renewals-check-"));
   let page = fs.readFileSync(preview, "utf8");
   const signedIn = "<script>localStorage.clear(); localStorage.setItem('dyce.hub.token', 'stubcheck');"
-    + " localStorage.setItem('dyce.hub.where', JSON.stringify({tool: 'broker_emails', item: 'exceptions'}));</script>";
+    + " localStorage.setItem('dyce.hub.where', JSON.stringify({tool: 'broker_emails', item: 'next'}));</script>";
   const i = page.indexOf("<script");
   page = page.slice(0, i) + signedIn + page.slice(i);
   const j = page.lastIndexOf("</body>");
@@ -100,11 +104,11 @@ if (typeof window === "undefined") {
     { kind: "customer_no_email", object: "deal", record_id: "880000107", field: "contact_email", links: [link("0-3", "880000107")],
       broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Three", current_value: null, first_day: "2026-12-16", company_ids: [],
       emails: [mail("2026-12-16", 30, "customer", 8107, "customer notice not sent")],
-      fix: { fix_id: 3, status: "done", by: PAT, at: "2026-12-03T14:00:00+00:00", message: null, old_value: null, new_value: "buyer@customer.example.test", state: "waiting_for_load" } },
+      fix: { fix_id: 3, status: "done", by: PAT, at: "2026-12-03T14:00:00+00:00", message: null, state: "waiting_for_load" } },
     { kind: "broker_bounced", object: "company", record_id: "80003", field: "primary_email", links: [link("0-2", "80003")],
       broker_id: 99803, broker_name: "Example Brokers Three", customer_name: "Example Customer Four", current_value: "bounce@broker.example.test", first_day: "2026-12-17", company_ids: ["80003"],
       emails: [mail("2026-12-17", 90, "broker", 8109, "broker email to an address that bounced")],
-      fix: { fix_id: 4, status: "done", by: PAT, at: "2026-12-02T10:00:00+00:00", message: null, old_value: "bounce@broker.example.test", new_value: "new@broker.example.test", state: "came_back_empty" } },
+      fix: { fix_id: 4, status: "done", by: PAT, at: "2026-12-02T10:00:00+00:00", message: null, state: "came_back_empty" } },
     { kind: "no_rate", object: null, record_id: null, field: null, links: [],
       broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Five", current_value: null, first_day: "2026-12-18", company_ids: [],
       emails: [mail("2026-12-18", 60, "customer", 8108, "customer notice held: no out-of-contract rate")], fix: null },
@@ -117,15 +121,15 @@ if (typeof window === "undefined") {
     { kind: "deal_no_broker", object: "deal", record_id: "880000112", field: "broker_id", links: [link("0-3", "880000112")],
       broker_id: null, broker_name: null, customer_name: "Example Customer Eight", current_value: null, first_day: "2026-12-23", company_ids: [],
       emails: [mail("2026-12-23", 90, "broker", 8112, "broker email not sent")],
-      fix: { fix_id: 6, status: "pending", by: PAT, at: "2026-12-03T16:00:00+00:00", message: null, old_value: null, new_value: "99802", state: "on_its_way" } },
+      fix: { fix_id: 6, status: "pending", by: PAT, at: "2026-12-03T16:00:00+00:00", message: null, state: "on_its_way" } },
     { kind: "customer_no_email", object: "deal", record_id: "880000113", field: "contact_email", links: [link("0-3", "880000113")],
       broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Nine", current_value: null, first_day: "2026-12-24", company_ids: [],
       emails: [mail("2026-12-24", 30, "customer", 8113, "customer notice not sent")],
-      fix: { fix_id: 7, status: "refused", by: PAT, at: "2026-12-03T15:01:00+00:00", message: "HubSpot already holds other@customer.example.test.", old_value: null, new_value: "x@customer.example.test", state: "refused" } },
+      fix: { fix_id: 7, status: "refused", by: PAT, at: "2026-12-03T15:01:00+00:00", message: "HubSpot already holds other@customer.example.test.", state: "refused" } },
     { kind: "customer_no_email", object: "deal", record_id: "880000115", field: "contact_email", links: [link("0-3", "880000115")],
       broker_id: 99802, broker_name: "Example Brokers Two", customer_name: "Example Customer Ten", current_value: null, first_day: "2026-12-28", company_ids: [],
       emails: [mail("2026-12-28", 30, "customer", 8115, "customer notice not sent")],
-      fix: { fix_id: 8, status: "done", by: PAT, at: "2026-12-01T09:00:00+00:00", message: null, old_value: null, new_value: "y@customer.example.test", state: "came_back_empty" } },
+      fix: { fix_id: 8, status: "done", by: PAT, at: "2026-12-01T09:00:00+00:00", message: null, state: "came_back_empty" } },
   ];
   const brokers = [
     { broker_id: 99801, broker_name: "Example Brokers One", email_address: null, in_broker_list: true, stopped: false, broker_emails: 2, copies: 1, company_ids: ["80001"], links: [link("0-2", "80001")], fix: null },
@@ -140,7 +144,7 @@ if (typeof window === "undefined") {
   const refuse = (sentence) => { throw { sentence }; };
   function act(action, args) {
     if (action === "renewals_exceptions") return { window_to: "2027-01-03", fix_on: FIX_ON, problems: JSON.parse(JSON.stringify(problems)), may_fix: MAY_FIX };
-    if (action === "renewals_broker_overview") return { window_to: "2027-01-03", brokers: JSON.parse(JSON.stringify(brokers)), may_fix: MAY_FIX };
+    if (action === "renewals_broker_overview") return { window_to: "2027-01-03", brokers: JSON.parse(JSON.stringify(brokers)), fix_on: FIX_ON, may_fix: MAY_FIX };
     if (action === "renewals_fix") {
       if (!MAY_FIX) refuse("You do not have access to this. Ask a DNA Admin to add it.");
       if (args.value === "not an address") refuse("That is not an email address.");
@@ -155,13 +159,13 @@ if (typeof window === "undefined") {
         const status = f.polls < 2 ? "pending" : "done";
         if (status === "done") {
           // The next load of the tab shows it as waiting, as the database would.
-          const fix = { fix_id: id, status: "done", by: "admin.example@dyce-energy.co.uk", at: now(), message: null, old_value: null, new_value: f.args.value, state: "waiting_for_load" };
+          const fix = { fix_id: id, status: "done", by: "admin.example@dyce-energy.co.uk", at: now(), message: null, state: "waiting_for_load" };
           const p = problems.find((x) => x.kind === f.args.kind && x.record_id === f.args.record_id);
           if (p) p.fix = fix;
           const b = brokers.find((x) => f.args.kind === "broker_no_address" && x.broker_id === f.args.broker_id);
           if (b) b.fix = fix;
         }
-        return { fix_id: id, status, message: null, old_value: null, finished_at: status === "done" ? now() : null };
+        return { fix_id: id, status, message: null, finished_at: status === "done" ? now() : null };
       });
     }
     return undefined;
@@ -196,10 +200,14 @@ if (typeof window === "undefined") {
   const inputs = (r) => $$("input", r);
   const fixLine = (r) => txt($(".rc-state", r));
 
+  const item = (name) => $$("#sidemenu button[data-item]").find((b) => b.dataset.item === name);
   async function exceptions() {
+    item("exceptions").click();
     if (!(await until(() => $("#rcEx") && !/Loading/.test(txt($("#rcEx")))))) {
       check("the Exceptions rows are drawn", false, txt($("#rcEx")).slice(0, 300)); return false;
     }
+    check("opening Exceptions reads it once, and not Brokers", calls("renewals_exceptions").length === 1 && !calls("renewals_broker_overview").length,
+      calls("renewals_exceptions").length + " / " + calls("renewals_broker_overview").length);
     check("the heading", txt($("#rcExTitle")) === "What will go wrong in the next 30 days", txt($("#rcExTitle")));
     check("only the Exceptions section shows", !$("#rcExTitle").closest("section").hidden && $("#rcBrTitle").closest("section").hidden);
     check("one row per problem", exRows().length === problems.length, exRows().length);
@@ -210,6 +218,7 @@ if (typeof window === "undefined") {
     const d = txt($(".d", one));
     check("the detail line: broker, the count and the first day", /Broker 99801 \(Example Brokers One\)/.test(d) && /Affects 2 emails, the first on Monday 14\/12\/2026/.test(d), d);
     check("the detail line: the customer", /Customer: Example Customer Two/.test(txt($(".d", exRow(BIG)))), txt($(".d", exRow(BIG))));
+    check("a customer with no email is not named twice", !/Customer:/.test(txt($(".d", exRow("880000107")))) && /Example Customer Three/.test(txt($(".t", exRow("880000107")))), txt($(".d", exRow("880000107"))));
     const lis = $$(".rw-contracts li", one).map(txt);
     check("the emails it affects, listed", lis.length === 2 && /^Broker email not sent: Monday 14\/12\/2026/.test(lis[0]) && /190000008101/.test(lis[0]) && /ends 02\/03\/2027/.test(lis[0]) && /^Customer notice without the broker's copy/.test(lis[1]), lis.join(" || "));
     const a = $(".rc-links a", one);
@@ -274,9 +283,11 @@ if (typeof window === "undefined") {
   const brRows = () => $$("#rcBr tbody tr").filter((r) => !r.hidden);
   const brRow = (id) => $$("#rcBr tbody tr").find((r) => r.dataset.broker === id);
   async function brokersTab() {
-    const btn = $$("#sidemenu button[data-item]").find((b) => b.dataset.item === "brokers");
-    btn.click();
+    item("brokers").click();
     if (!(await until(() => $$("#rcBr tbody tr").length))) { check("the Brokers table is drawn", false, txt($("#rcBr")).slice(0, 300)); return; }
+    check("opening Brokers reads it once", calls("renewals_broker_overview").length === 1, calls("renewals_broker_overview").length);
+    const off = $("#rcBrOff");
+    check(FIX_ON ? "Brokers: no switched-off hint" : "Brokers: the switched-off hint", FIX_ON ? off.hidden : !off.hidden && txt(off) === "Fixing from the hub is not switched on yet; use Open in HubSpot.", txt(off));
     check("the Brokers heading, and only its section shows", txt($("#rcBrTitle")) === "Brokers" && !$("#rcBrTitle").closest("section").hidden && $("#rcExTitle").closest("section").hidden);
     const heads = $$("#rcBr thead th").map(txt).join("|");
     check("the columns", heads === "Broker ID|Broker|Address renewals uses|Broker emails (30 days)|Copies (30 days)", heads);
@@ -311,6 +322,21 @@ if (typeof window === "undefined") {
     check("then the Brokers tab loads again and shows it waiting", calls("renewals_broker_overview").length > before && /Fixed in HubSpot by admin\.example@dyce-energy\.co\.uk on \d{2}\/\d{2}\/\d{4}, waiting for the next HubSpot load/.test(txt(brRow("99801"))) && !$("input", brRow("99801")), txt(brRow("99801")));
   }
 
+  // A broker restarted from Stopped brokers changes what both tabs show, so both are read again.
+  async function restartReloads() {
+    item("stopped").click();
+    const restart = await until(() => $$("#rwStopped button").find((b) => txt(b) === "Restart"));
+    if (!restart) { check("a stopped broker to restart", false, txt($("#rwStopped")).slice(0, 200)); return; }
+    const ex = calls("renewals_exceptions").length, br = calls("renewals_broker_overview").length;
+    restart.click();
+    const ta = await until(() => $("#rwStopped .rw-ask textarea"));
+    ta.value = "PREVIEW check";
+    $$("#rwStopped .rw-ask button").find((b) => txt(b) === "Yes, restart this broker").click();
+    await until(() => calls("renewals_exceptions").length > ex && calls("renewals_broker_overview").length > br, 200);
+    check("restarting a broker reads Exceptions and Brokers again", calls("renewals_exceptions").length === ex + 1 && calls("renewals_broker_overview").length === br + 1,
+      (calls("renewals_exceptions").length - ex) + " / " + (calls("renewals_broker_overview").length - br));
+  }
+
   async function run() {
     if (as === "requestonly") {
       await until(() => $$("#sidemenu button[data-item]").length);
@@ -322,7 +348,12 @@ if (typeof window === "undefined") {
     if (!(await until(() => /Exceptions/.test(menuSeq())))) { check("the menu is drawn", false, menuSeq()); return; }
     const seq = menuSeq();
     check("both items under Renewals, after Stopped brokers", /Renewals\|Next 10 days\|Recently sent\|Stopped brokers\|Exceptions\|Brokers$/.test(seq), seq);
+    await until(() => calls("renewals_upcoming").length && calls("renewals_stopped").length && calls("renewals_brokers").length);
+    await sleep(1500);
+    check("opening Next 10 days reads neither Exceptions nor Brokers", calls("renewals_upcoming").length && !calls("renewals_exceptions").length && !calls("renewals_broker_overview").length,
+      calls("renewals_upcoming").length + " / " + calls("renewals_exceptions").length + " / " + calls("renewals_broker_overview").length);
     if (await exceptions()) await brokersTab();
+    if (as === "admin") await restartReloads();
   }
   run().catch((e) => check("the check ran without an error", false, (e && e.stack) || e)).finally(done);
 })();
