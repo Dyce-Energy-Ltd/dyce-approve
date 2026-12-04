@@ -303,9 +303,12 @@ if (typeof window === "undefined") {
     check("opening Brokers reads it once", calls("renewals_broker_overview").length === 1, calls("renewals_broker_overview").length);
     check("Brokers: no line saying fixing is off", !/not switched on/.test(txt($("#rcBrTitle").closest("section"))), txt($("#rcBrTitle").closest("section")).slice(0, 300));
     check("the Brokers heading, and only its section shows", txt($("#rcBrTitle")) === "Brokers" && !$("#rcBrTitle").closest("section").hidden && $("#rcExTitle").closest("section").hidden);
-    const heads = $$("#rcBr thead th").map(txt).join("|");
+    const heads = $$("#rcBr thead th .rc-sort-label").map(txt).join("|");
     check("the columns", heads === "Broker ID|Broker|Address renewals uses|Broker emails (30 days)|Copies (30 days)", heads);
-    check("every broker is listed, in the order given", brRows().map((r) => r.dataset.broker).join(",") === "99801,800,99806,99808", brRows().map((r) => r.dataset.broker).join(","));
+    check("every broker is listed, in broker id order", brRows().map((r) => r.dataset.broker).join(",") === "800,99801,99806,99808", brRows().map((r) => r.dataset.broker).join(","));
+    const sortState = () => $$("#rcBr thead th").map((th) => th.dataset.sort + ":" + th.getAttribute("aria-sort") + ":" + txt($(".rc-sort-arrow", th))).join(" ");
+    check("Broker ID is marked as the sort, lowest first", sortState() === "id:ascending:▲ name:none:↕ address:none:↕ emails:none:↕ copies:none:↕", sortState());
+    check("each heading is a button", $$("#rcBr thead th button.rc-sort").length === 5 && $$("#rcBr thead th button").every((b) => b.type === "button"));
     const cells = (id) => $$("td", brRow(id)).map(txt);
     check("ids from the values given", cells("99801")[0] === "99801" && cells("99808")[0] === "99808", cells("99808").join("|"));
     check("a broker whose Primary Email is not usable shows why and its link", txt($(".rc-why", brRow("99808"))) === WHY_PRIMARY && $("a", brRow("99808")), txt(brRow("99808")));
@@ -326,16 +329,31 @@ if (typeof window === "undefined") {
     type(s, "MANY@broker"); check("search by address, any case", brRows().map((r) => r.dataset.broker).join(",") === "800", brRows().map((r) => r.dataset.broker).join(","));
     type(s, "nobody at all"); check("no match says so", !brRows().length && /No broker matches that search\./.test(txt($("#rcBr"))), txt($("#rcBr")).slice(0, 200));
     type(s, ""); check("clearing the search shows them all", brRows().length === 4);
+    // Sorting by a heading.
+    const order = () => brRows().map((r) => r.dataset.broker).join(",");
+    const sortBy = (key) => $(`#rcBr thead th[data-sort="${key}"] button`).click();
+    sortBy("id"); check("Broker ID again: highest first", order() === "99808,99806,99801,800" && /^id:descending:▼/.test(sortState()), order() + " | " + sortState());
+    sortBy("emails"); check("Broker emails: most first, ties in broker id order", order() === "99801,800,99806,99808" && /emails:descending:▼/.test(sortState()) && /^id:none/.test(sortState()), order() + " | " + sortState());
+    sortBy("emails"); check("Broker emails again: fewest first", order() === "99806,99808,800,99801" && /emails:ascending/.test(sortState()), order());
+    sortBy("copies"); check("Copies: most first", order() === "99801,800,99806,99808" && /copies:descending/.test(sortState()), order());
+    sortBy("name"); check("Broker: A to Z", order() === "99808,800,99801,99806" && /name:ascending/.test(sortState()), order());
+    sortBy("address"); check("Address: A to Z, no address last", order() === "800,99806,99801,99808" && /address:ascending/.test(sortState()), order());
+    sortBy("address"); check("Address again: no address first, ties still in broker id order", order() === "99801,99808,99806,800", order());
+    type(s, "example brokers o"); check("a search keeps the sort", order() === "99801", order());
+    type(s, "");
+    sortBy("id"); check("back to Broker ID, lowest first", order() === "800,99801,99806,99808" && /^id:ascending/.test(sortState()), order());
     if (!MAY_FIX) return;
     type($("input", brRow("99801")), "one.b@broker.example.test");
     type(s, "six"); type(s, "");
     check("a typed value survives a search", $("input", brRow("99801")).value === "one.b@broker.example.test", $("input", brRow("99801")).value);
+    sortBy("name"); check("and a sort", $("input", brRow("99801")).value === "one.b@broker.example.test" && order() === "99808,800,99801,99806", order());
     const before = calls("renewals_broker_overview").length;
     $$("button", brRow("99801")).find((b) => txt(b) === "Save").click();
     await until(() => last("renewals_fix") && last("renewals_fix").args.value === "one.b@broker.example.test");
     const f = last("renewals_fix");
     check("Brokers Save sends broker_no_address with the company and the broker id", f && JSON.stringify(f.args) === JSON.stringify({ kind: "broker_no_address", object: "company", record_id: "80001", field: "primary_email", value: "one.b@broker.example.test", broker_id: 99801 }), JSON.stringify(f && f.args));
     await until(() => calls("renewals_broker_overview").length > before && brRow("99801") && /waiting for the next HubSpot load/.test(txt(brRow("99801"))), 600);
+    check("the sort is kept when the tab is read again", /name:ascending/.test(sortState()) && order() === "99808,800,99801,99806", order() + " | " + sortState());
     check("then the Brokers tab loads again and shows it waiting", calls("renewals_broker_overview").length > before && /Fixed in HubSpot by admin\.example@dyce-energy\.co\.uk on \d{2}\/\d{2}\/\d{4}, waiting for the next HubSpot load/.test(txt(brRow("99801"))) && !$("input", brRow("99801")), txt(brRow("99801")));
   }
 
