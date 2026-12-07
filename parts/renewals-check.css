@@ -1,0 +1,29 @@
+/* Broker Emails > Renewals > Exceptions and Brokers (parts/renewals-check.js). Dashboard mode on the
+   hub's tokens: ink and muted text on white, hairline rules, magenta only as the hover rule the
+   other lists use. State is carried by the words in the .state badges, never by a colour. */
+.rc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; line-height: 20px; }
+.rc-links a { color: var(--ink); font-weight: 800; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.rc-links a:hover { text-decoration-thickness: 2px; }
+.rc-links a:focus-visible { outline: 3px solid var(--brand-magenta); outline-offset: 2px; }
+.rc-fix { display: grid; gap: 8px; margin-top: 10px; max-width: 480px; }
+.rc-fix .actions { margin: 0; }
+.rc-fix .msg:empty { display: none; }
+.rc-search { max-width: 480px; margin-top: 14px; }
+.rc-tablewrap { overflow-x: auto; margin-top: 8px; border-top: 1px solid var(--hairline); }
+table.rc-table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 20px; }
+.rc-table th, .rc-table td { padding: 10px 12px; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; }
+.rc-table thead th { font-size: 10px; line-height: 14px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase; color: var(--muted); vertical-align: bottom; }
+.rc-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.rc-table .id { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-table .nm { font-weight: 800; overflow-wrap: anywhere; }
+.rc-table .em { overflow-wrap: anywhere; min-width: 220px; }
+.rc-table .state { display: inline-block; margin: 4px 6px 0 0; }
+.rc-table tbody tr > * { transition: background-color 160ms ease, box-shadow 160ms ease; }
+.rc-table tbody tr:hover > * { background: var(--magenta-tint); }
+.rc-table tbody tr:hover > :first-child { box-shadow: inset 4px 0 0 var(--brand-magenta); }
+.rc-sort { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: inherit; cursor: pointer; display: inline-flex; align-items: baseline; gap: 6px; }
+.rc-sort:hover .rc-sort-label { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.rc-sort:focus-visible { outline: 3px solid var(--brand-magenta); outline-offset: 2px; }
+.rc-table thead th[aria-sort="ascending"], .rc-table thead th[aria-sort="descending"] { color: var(--ink); }
+.rc-sort-arrow { letter-spacing: 0; }
+.rc-table thead th[aria-sort="none"] .rc-sort-arrow { opacity: 0.5; }

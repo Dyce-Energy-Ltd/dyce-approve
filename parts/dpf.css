@@ -1,0 +1,60 @@
+/* DPF figures: the Months grid (typed into directly, with the template in the toolbar) and
+   History's month choice, on the hub's tokens and scoped to #dpf. No status colours: a month's state
+   is carried by its words (Complete, N missing) and a thin navy line filling as figures arrive.
+   Magenta is a rule only: the current month's heading, the group dots and the line of a complete
+   month, and the edge of every box. A changed box, not yet saved, has a blue glow (the Dyce dashboard info colour, as Pricing
+   and the Commission Engine use it), with the figure held under it, small and in italics (Phil
+   Brook, 27/11/2026). A figure that fails its check has a dashed navy outline, and the message line
+   says why. */
+#dpf { --status-info: #1F5FAE; --status-info-wash: #E2ECF9; --status-info-edge: #A8C2E2; }
+#dpf .dpf-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 16px; padding: 6px 8px 6px 6px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+#dpf .dpf-year { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#dpf .dpf-year h2 { font-size: 18px; line-height: 24px; padding: 0 8px; white-space: nowrap; }
+#dpf .dpf-step { min-width: 36px; padding-left: 0; padding-right: 0; font-size: 20px; line-height: 1; }
+#dpf .dpf-savebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+#dpf .dpf-tpl, #dpf .dpf-commit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#dpf .dpf-tpl { padding-right: 16px; border-right: 1px solid var(--hairline); }
+#dpf .dpf-pending { font-size: 13px; line-height: 18px; color: var(--muted); margin-right: 4px; }
+#dpf .dpf-pending.has { color: var(--ink); font-weight: 800; }
+#dpf .dpf-wrap { margin-top: 10px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
+/* Fixed columns, so the year fits the page: the item column is set and the twelve months share the
+   rest. Below 1000px the table scrolls rather than squeezing figures out of their boxes. */
+#dpf table.dpf-grid { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1000px; font-size: 11.5px; line-height: 15px; font-variant-numeric: tabular-nums; }
+#dpf .dpf-grid col.dpf-col-item { width: 140px; }
+#dpf .dpf-grid th, #dpf .dpf-grid td { padding: 3px 3px; border-bottom: 1px solid var(--hairline); text-align: right; vertical-align: middle; background: var(--surface); white-space: nowrap; }
+#dpf .dpf-grid tbody tr:last-child > * { border-bottom: 0; }
+#dpf .dpf-grid .dpf-item { text-align: left; position: sticky; left: 0; z-index: 1; white-space: normal; font-weight: 400; padding-left: 10px; padding-right: 6px; border-right: 1px solid var(--hairline); }
+#dpf .dpf-grid .dpf-unit { font-size: 10px; line-height: 14px; color: var(--muted); white-space: nowrap; }
+#dpf .dpf-grid thead th { vertical-align: bottom; padding-top: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
+#dpf .dpf-grid thead .dpf-corner { font-size: 10px; line-height: 14px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
+#dpf .dpf-grid th.dpf-m { font-weight: 400; padding-left: 2px; padding-right: 7px; }
+#dpf .dpf-mname { display: block; font-size: 11px; line-height: 15px; white-space: nowrap; font-weight: 800; color: var(--ink); }
+#dpf .dpf-mstate { display: block; font-size: 10px; line-height: 14px; color: var(--muted); white-space: nowrap; }
+#dpf th.dpf-m.complete .dpf-mstate { color: var(--ink); }
+#dpf .dpf-meter { display: block; height: 3px; margin: 4px 0 0 auto; width: 40px; border-radius: 2px; background: var(--hairline); overflow: hidden; }
+#dpf .dpf-meter > span { display: block; height: 100%; background: var(--ink); }
+#dpf th.dpf-m.complete .dpf-meter > span { background: var(--brand-magenta); }
+#dpf .dpf-grid th.dpf-m.now { box-shadow: inset 0 3px 0 var(--brand-magenta); }
+#dpf .dpf-grid th.now, #dpf .dpf-grid td.now { background: var(--surface-raised); }
+#dpf .dpf-grid tr.dpf-group th { text-align: left; font-size: 10px; line-height: 14px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase; color: var(--ink); background: var(--surface); padding: 8px 6px 3px 10px; border-bottom: 1px solid var(--hairline); }
+#dpf .dpf-grid tr.dpf-group th > span { position: sticky; left: 10px; display: inline-flex; align-items: center; gap: 8px; }
+#dpf .dpf-grid tr.dpf-group th > span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brand-magenta); }
+#dpf .dpf-grid td.gap { color: var(--muted); }
+#dpf .dpf-grid td:has(> input.dpf-in) { padding: 3px 1px; }
+/* Each box has a white face and a pink (magenta) edge, so it is clear where to type; navy on hover,
+   and navy with a magenta-tint ring while typing. An edited box turns blue, so edits stand apart
+   from the rest (Phil Brook, 27/11/2026). */
+#dpf input.dpf-in { font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; width: 100%; box-sizing: border-box; padding: 4px 2px 4px 0; letter-spacing: -0.015em; border: 1px solid var(--brand-magenta); border-radius: 4px; background: var(--field); }
+#dpf input.dpf-in::placeholder { color: var(--muted); opacity: 0.45; }
+#dpf input.dpf-in:hover { border-color: var(--ink); }
+#dpf input.dpf-in:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--magenta-tint); }
+#dpf input.dpf-in[disabled] { cursor: progress; }
+#dpf .dpf-grid td.chg input.dpf-in { border-color: var(--status-info); background: var(--status-info-wash); box-shadow: 0 0 0 3px var(--status-info-edge); }
+#dpf .dpf-grid td.chg input.dpf-in:focus { border-color: var(--status-info); box-shadow: 0 0 0 3px var(--status-info-edge); }
+#dpf .dpf-was { display: block; margin-top: 3px; padding-right: 2px; font-size: 9.5px; line-height: 11px; font-style: italic; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dpf .dpf-grid td.bad input.dpf-in { outline: 2px dashed var(--ink); outline-offset: -2px; }
+#dpf .dpf-grid tbody tr:not(.dpf-group):hover > * { background: var(--magenta-tint); }
+#dpf .dpf-grid tbody tr:not(.dpf-group):hover > :first-child { box-shadow: inset 4px 0 0 var(--brand-magenta); }
+#dpf .dpf-upyear { max-width: 320px; margin-top: 22px; }
+#dpf select { font: inherit; font-size: 15px; color: var(--ink); background: var(--field); border: 1px solid var(--hairline); border-radius: 8px; padding: 9px 12px; width: 100%; }
+

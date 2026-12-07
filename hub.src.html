@@ -607,6 +607,12 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
    The status tokens are used only on state badges, each with its word (parts/commission.css). */
 {{COMMISSION_CSS}}
 
+/* DPF figures: the Months grid and its template, and History (parts/dpf.css). No status colours. */
+{{DPF_CSS}}
+
+/* Renewals Exceptions and Brokers: links, the fix box and the brokers table (parts/renewals-check.css). No status colours. */
+{{RENEWALS_CHECK_CSS}}
+
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .rail { position: static; height: auto; overflow: visible; }
@@ -654,7 +660,7 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
       <div id="be" hidden>
         <div id="bePrice">
           <h1>Broker <em>emails</em></h1>
-          <p class="stand">Choose a price email or write your own, add the document as a file, a link or both, check the brokers, and send. Emails go from tpi@send.dyce-energy.co.uk; replies land in the tpi@ mailbox.</p>
+          <p class="stand">Choose a price email or write your own, add a file or a link if it needs one, check the brokers, and send. Emails go from tpi@send.dyce-energy.co.uk; replies land in the tpi@ mailbox.</p>
           <div class="banner" id="testBanner" hidden><b>Testing is on.</b> Brokers receive nothing: ticked brokers collapse to one copy to Phil Brook, and only Phil Brook and Chris Beardsmore can be added by hand. The exact list shows before you send.</div>
           <div class="msg" id="beAgainMsg" role="status" style="margin-top:14px" hidden></div>
 
@@ -699,7 +705,7 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
 
               <section class="step" aria-labelledby="s2">
                 <h2 id="s2"><span class="n">2</span> The document</h2>
-                <p class="hint" style="margin:0 0 12px">A file, a link, or both. At least one.</p>
+                <p class="hint" style="margin:0 0 12px">Optional: a file, a link, both or neither. A link shows as a button in the email.</p>
                 <div class="field"><label for="file">File (up to 10 MB)</label><input type="file" id="file" accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip"><span class="hint" id="fileInfo"></span></div>
                 <div class="field" style="margin-top:14px"><label for="link">Link</label><input type="url" id="link" placeholder="https://"></div>
               </section>
@@ -799,6 +805,19 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
             <div class="msg" id="rwStopMsg" role="status" hidden></div>
             <div class="list" id="rwStopped"><div class="empty">Loading…</div></div>
           </section>
+          <section class="rw-section" data-item="exceptions" aria-labelledby="rcExTitle">
+            <div class="recent-head"><h2 id="rcExTitle" style="font-size:23px;line-height:30px;font-weight:800;margin:0">What will go wrong in the next 30 days</h2><button type="button" class="btn ghost small" id="rcExBtn">Refresh</button></div>
+            <p class="hint" style="margin:6px 0 0">One row for each HubSpot record to put right, with the emails it affects under it. The list is read from the last HubSpot load (daily, about 11:00 UTC), so a fix shows as waiting until the next load brings it in. Stopped brokers and stopped emails, and the broker emails of Direct contracts, are not listed: they are meant not to go.</p>
+            <div class="list" id="rcEx"><div class="empty">Loading…</div></div>
+          </section>
+
+          <section class="rw-section" data-item="brokers" aria-labelledby="rcBrTitle">
+            <div class="recent-head"><h2 id="rcBrTitle" style="font-size:23px;line-height:30px;font-weight:800;margin:0">Brokers</h2><button type="button" class="btn ghost small" id="rcBrBtn">Refresh</button></div>
+            <p class="hint" style="margin:6px 0 0">Every broker, with the address renewals uses and what they get in the next 30 days. In broker id order to start: click a column heading to sort by it, and again to reverse. A broker with no address has Open in HubSpot.</p>
+            <div class="field rc-search"><label for="rcBrSearch">Search brokers</label><input type="search" id="rcBrSearch" placeholder="Search name, id or address" autocomplete="off"></div>
+            <p class="hint" id="rcBrCount" hidden></p>
+            <div id="rcBr"><div class="empty">Loading…</div></div>
+          </section>
           <p class="hint" style="margin-top:34px">Broker and customer names, addresses and meters are read from the database after you sign in and are never saved in this page.</p>
         </div>
       </div>
@@ -823,6 +842,8 @@ const PR_ADAPTERS = {{PRICING_ADAPTERS}};
 const PR_EXPORTS = {{PRICING_EXPORTS}};
 const PR_GRID = {{PRICING_GRID}};
 const PR_HEALTH = {{PRICING_HEALTH}};
+// The DPF figures tab's template, workbook and value logic (dpf/import.js); it uses PR_XLSX above.
+const DPF_IMPORT = {{DPF_IMPORT}};
 </script>
 <script>
 (() => {
@@ -890,6 +911,7 @@ const PR_HEALTH = {{PRICING_HEALTH}};
   const POOL_REVIEW = "dashboard_pool.review";
   const PR_VIEW = "pricing.view";
   const CE_VIEW = "commission.view", CE_DECIDE = "commission.decide", CE_BUILD = "commission.build";
+  const DPF_VIEW = "dpf.view", DPF_ENTER = "dpf.enter";
   const TOOLS = [
     { id: "broker_emails", label: "Broker Emails", allowed: (t) => t.some((c) => c.startsWith("broker_emails.")),
       items: [{ id: "new", label: "New email", group: "Price emails", need: REQUEST },
@@ -897,7 +919,9 @@ const PR_HEALTH = {{PRICING_HEALTH}};
               { id: "bounced", label: "Bounced addresses", group: "Price emails", need: REQUEST },
               { id: "next", label: "Next 10 days", group: "Renewals", need: RENEWALS },
               { id: "sent", label: "Recently sent", group: "Renewals", need: RENEWALS },
-              { id: "stopped", label: "Stopped brokers", group: "Renewals", need: RENEWALS }],
+              { id: "stopped", label: "Stopped brokers", group: "Renewals", need: RENEWALS },
+              { id: "exceptions", label: "Exceptions", group: "Renewals", need: RENEWALS },
+              { id: "brokers", label: "Brokers", group: "Renewals", need: RENEWALS }],
       render: renderBrokerEmails },
     { id: "dna_viewer", label: "DNA Viewer", allowed: (t) => t.some((c) => c.startsWith("dna_viewer.")),
       items: [{ id: "search", label: "Search", need: DV_VIEW }, { id: "reporting", label: "Reporting", need: DV_VIEW },
@@ -924,6 +948,11 @@ const PR_HEALTH = {{PRICING_HEALTH}};
               { id: "runs", label: "Runs", group: "Monthly run", need: CE_VIEW },
               { id: "availability", label: "Availability", group: "Monthly run", need: [CE_VIEW, CE_BUILD] }],
       render: renderCommission },
+    // DPF figures shows with View. Typing and the template are drawn from dpf_state's me (can_enter),
+    // and the database checks each tick again. There is no sign-off (Phil Brook, 27/11/2026).
+    { id: "dpf", label: "DPF figures", allowed: (t) => t.includes(DPF_VIEW),
+      items: [{ id: "months", label: "Months", need: DPF_VIEW }, { id: "history", label: "History", need: DPF_VIEW }],
+      render: renderDpf },
     { id: "dna_admin", label: "DNA Admin", allowed: (t) => t.includes("dna_admin.admin"),
       items: [{ id: "people", label: "People and access" }, { id: "signins", label: "Who may sign in" },
               { id: "history", label: "Sign-in history" }, { id: "changes", label: "Changes made here" }], render: renderAdmin },
@@ -1275,7 +1304,6 @@ const PR_HEALTH = {{PRICING_HEALTH}};
         if (!$("products").value.trim()) p.push("type the products");
       }
       const link = $("link").value.trim();
-      if (!fileMeta && !link) p.push("add a file or a link");
       if (link && !/^https:\/\/\S+$/.test(link)) p.push("make the link start https://");
       if (!chosenSet().size && !typed.some(t => t.on)) p.push(isSeg() ? "select a contact or add an address" : "select a broker or add an address");
       const at = sendAtIso();
@@ -1372,6 +1400,8 @@ const PR_HEALTH = {{PRICING_HEALTH}};
     // The price email's button goes to the pricing documents page unless someone types another link.
     fillNewPrices(); $("link").value = PRICING_PAGE;
     $("e1").addEventListener("change", () => { if (!$("link").value.trim()) { $("link").value = PRICING_PAGE; refresh(); } });
+    // Your own email starts with no button: the pricing page link filled in above is cleared, a typed one is kept.
+    $("e4").addEventListener("change", () => { if ($("link").value.trim() === PRICING_PAGE) { $("link").value = ""; refresh(); } });
 
     $("file").addEventListener("change", () => {
       const f = $("file").files[0]; fileB64 = null; fileMeta = null; $("fileInfo").textContent = "";
@@ -2040,11 +2070,12 @@ const PR_HEALTH = {{PRICING_HEALTH}};
       });
     });
     // A broker stop or restart changes the stopped list, the picker and the rows going out.
-    function afterBrokerChange() { loadStopped(); loadPicker(); loadUpcoming(); }
+    function afterBrokerChange() { loadStopped(); loadPicker(); loadUpcoming(); rcAfterBrokerChange(); }
     $("rwUpBtn").addEventListener("click", () => { sayIn("rwUpMsg", ""); loadUpcoming(); });
     $("rwSentBtn").addEventListener("click", () => { sayIn("rwSentMsg", ""); loadSent(false); });
     $("rwOlderBtn").addEventListener("click", () => loadSent(true));
     $("rwStopBtn").addEventListener("click", () => { sayIn("rwStopMsg", ""); loadStopped(); loadPicker(); });
+    // Exceptions and Brokers are not read here: each is read when its own item is first shown (rcShow).
     function loadRenewals() { rwLoaded = true; loadUpcoming(); loadSent(false); loadStopped(); loadPicker(); }
     // On sign-out nothing from the renewals items stays in the page, and answers still on their way are dropped.
     function resetRenewals() {
@@ -2052,7 +2083,14 @@ const PR_HEALTH = {{PRICING_HEALTH}};
       for (const id of ["rwUp", "rwSent", "rwStopped"]) { $(id).textContent = ""; $(id).append(emptyLine("Loading…")); }
       for (const id of ["rwPickMsg", "rwUpMsg", "rwSentMsg", "rwStopMsg", "rwGoLive", "rwBanner"]) { $(id).textContent = ""; $(id).hidden = true; }
       $("rwOlderBtn").hidden = true; $("rwSearch").value = ""; $("rwPick").textContent = ""; $("rwPickAsk").textContent = ""; $("rwPickStop").disabled = true;
+      resetRenewalsCheck();
     }
+
+    // ---------- Exceptions and Brokers: what will go wrong in the next 30 days, and every broker
+    // with the address renewals uses, each with Open in HubSpot and, for someone with the Fix in
+    // HubSpot tick while fixing is on, a box that writes the one field (parts/renewals-check.js,
+    // inlined by build.py, so it uses this scope's helpers, api, explain and rwGen).
+{{RENEWALS_CHECK_JS}}
 
     // ---------- start
     // The picker offers only times the database will accept: from now, up to 30 days ahead.
@@ -2067,7 +2105,7 @@ const PR_HEALTH = {{PRICING_HEALTH}};
     }
     // Shows one menu item's sections, loading its group's lists the first time, as send.html
     // loaded them at sign-in (Price emails) or when its Renewal emails tab was first opened.
-    const GROUP = { new: "price", recent: "price", bounced: "price", next: "renewals", sent: "renewals", stopped: "renewals" };
+    const GROUP = { new: "price", recent: "price", bounced: "price", next: "renewals", sent: "renewals", stopped: "renewals", exceptions: "renewals", brokers: "renewals" };
     function show(item) {
       const group = GROUP[item];
       $("be").hidden = false;
@@ -2076,6 +2114,7 @@ const PR_HEALTH = {{PRICING_HEALTH}};
       if (item !== "new") sayAgain("");
       if (group === "price" && signedIn && !priceLoaded) { priceLoaded = true; (async () => { await loadBrokers(); loadRecent(); loadBounced(); })(); }
       if (group === "renewals" && signedIn && !rwLoaded) loadRenewals();
+      if (group === "renewals" && signedIn) rcShow(item);
     }
     // On sign-out nothing typed by this person, and nothing read from the database, stays in the page.
     function reset() {
@@ -4340,6 +4379,9 @@ const PR_HEALTH = {{PRICING_HEALTH}};
 
 {{COMMISSION_JS}}
 
+  function renderDpf(item, g) { DPF.show(item, g); }
+{{DPF_JS}}
+
   // ---------- Dashboard Pool. Reviewers vote Keep, Maybe or Drop (or the quiet Pass) on each
   // candidate board, with audiences on Keep and Maybe and an optional note; Phil Brook decides.
   // The registry and figures (pool_content) and the votes and decisions (pool_state) are read
@@ -5045,7 +5087,7 @@ const PR_HEALTH = {{PRICING_HEALTH}};
     gen++; token = null; me = null; dropStored(TOKEN_KEY);
     // The side menu lives inside the rail's tool list, so it is emptied and kept, not cleared away.
     const side = $("sidemenu"); side.textContent = ""; side.hidden = true; $("tabs").replaceChildren(side); setCrumb(null);
-    clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset();
+    clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset(); DPF.reset();
     $("app").hidden = true; $("signin").hidden = false; $("who").hidden = true; $("conn").textContent = "";
     $("emailStep").hidden = false; $("codeStep").hidden = true; $("retryStep").hidden = true; $("siCode").value = "";
     setMsg(message || "");
