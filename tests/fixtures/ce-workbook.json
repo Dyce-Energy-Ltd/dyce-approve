@@ -1,0 +1,551 @@
+{
+ "_about": "An invented commission workbook answer, as the commission-engine function's file op gives it (exports.ts commissionFile): seven rows copied from dyce-spine's golden/approve-cases-3.json (commissionFile, invented fixtures), the formula-like name sent as text. Every name, meter and figure is made up.",
+ "file": {
+  "name": "Final_Commission_Jul26.xlsx",
+  "sheet": "Jul26",
+  "header": [
+   "Contract ID",
+   "MPXN",
+   "Customer Name",
+   "Broker",
+   "Account Number",
+   "Contract Start",
+   "Contract End",
+   "This months usage",
+   "Days In Month",
+   "Contract Days",
+   "Expected kWh",
+   "Actual kWh",
+   "Variance %",
+   "Last Month Broker Accrued",
+   "Broker Accrued",
+   "Broker Unit Rate Uplift (\u00a3/kWh)",
+   "Standing Charge Uplift (\u00a3/day)",
+   "Product",
+   "Flags",
+   "Source",
+   "Broker Due",
+   "Pay",
+   "Comments",
+   "Decision",
+   "Decided By",
+   "Decided At"
+  ],
+  "rows": [
+   [
+    null,
+    {
+     "t": "s",
+     "v": "2000000000007"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Zeta Brokers"
+    },
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "0.0000000"
+    },
+    {
+     "t": "n",
+     "v": "30"
+    },
+    {
+     "t": "n",
+     "v": "1000.000000"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "s",
+     "v": "Voltx"
+    },
+    {
+     "t": "n",
+     "v": "12.35"
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    {
+     "t": "s",
+     "v": "1900000000001"
+    },
+    {
+     "t": "s",
+     "v": "Example Customer Ltd"
+    },
+    {
+     "t": "s",
+     "v": "\uff21 Fullwidth Brokers"
+    },
+    {
+     "t": "s",
+     "v": "A-1"
+    },
+    {
+     "t": "d",
+     "v": "2025-04-01"
+    },
+    {
+     "t": "d",
+     "v": "2027-03-31"
+    },
+    {
+     "t": "n",
+     "v": "0.0000001"
+    },
+    {
+     "t": "n",
+     "v": "30"
+    },
+    {
+     "t": "n",
+     "v": "412"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "0.0000000005"
+    },
+    {
+     "t": "n",
+     "v": "0"
+    },
+    {
+     "t": "s",
+     "v": "Electricity"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Voltx"
+    },
+    {
+     "t": "n",
+     "v": "464.61"
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    {
+     "t": "s",
+     "v": " "
+    },
+    {
+     "t": "s",
+     "v": "1900000000001"
+    },
+    {
+     "t": "s",
+     "v": "\ud83d\ude00 Caf\u00e9 Ltd"
+    },
+    {
+     "t": "s",
+     "v": "\ud835\udc00 Math Brokers"
+    },
+    {
+     "t": "s",
+     "v": "A-1"
+    },
+    {
+     "t": "d",
+     "v": "2025-04-01"
+    },
+    {
+     "t": "d",
+     "v": "2027-03-31"
+    },
+    {
+     "t": "n",
+     "v": "1500.25"
+    },
+    {
+     "t": "n",
+     "v": "30"
+    },
+    {
+     "t": "n",
+     "v": "412"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "0.015"
+    },
+    {
+     "t": "n",
+     "v": "0.1"
+    },
+    {
+     "t": "s",
+     "v": "Electricity"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Voltx"
+    },
+    {
+     "t": "n",
+     "v": "2.68"
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    {
+     "t": "s",
+     "v": "9100000001"
+    },
+    {
+     "t": "s",
+     "v": "1900000000001"
+    },
+    {
+     "t": "s",
+     "v": "No Broker Customer"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "A-1"
+    },
+    {
+     "t": "d",
+     "v": "2025-04-01"
+    },
+    {
+     "t": "d",
+     "v": "2027-03-31"
+    },
+    {
+     "t": "n",
+     "v": "1500.25"
+    },
+    {
+     "t": "n",
+     "v": "30"
+    },
+    {
+     "t": "n",
+     "v": "412"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "0.015"
+    },
+    {
+     "t": "n",
+     "v": "0.1"
+    },
+    {
+     "t": "s",
+     "v": "Electricity"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Voltx"
+    },
+    {
+     "t": "n",
+     "v": "-0.00"
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    {
+     "t": "s",
+     "v": "9100000001"
+    },
+    {
+     "t": "s",
+     "v": "1900000000001"
+    },
+    {
+     "t": "s",
+     "v": "Example Customer Ltd"
+    },
+    {
+     "t": "s",
+     "v": "Zeta Brokers"
+    },
+    {
+     "t": "s",
+     "v": "A-1"
+    },
+    {
+     "t": "d",
+     "v": "2025-04-01"
+    },
+    {
+     "t": "d",
+     "v": "2027-03-31"
+    },
+    {
+     "t": "n",
+     "v": "1500.25"
+    },
+    {
+     "t": "n",
+     "v": "30"
+    },
+    {
+     "t": "n",
+     "v": "412"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "0.015"
+    },
+    {
+     "t": "n",
+     "v": "0.1"
+    },
+    {
+     "t": "s",
+     "v": "Electricity"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Yu"
+    },
+    {
+     "t": "n",
+     "v": "-2.68"
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    {
+     "t": "s",
+     "v": "Rules said No; decided Yes."
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    {
+     "t": "s",
+     "v": "ana@example.test"
+    },
+    {
+     "t": "s",
+     "v": "02/07/2026 09:00"
+    }
+   ],
+   [
+    {
+     "t": "s",
+     "v": "9100000001"
+    },
+    {
+     "t": "s",
+     "v": "1900000000001"
+    },
+    {
+     "t": "s",
+     "v": "Example Customer Ltd"
+    },
+    {
+     "t": "s",
+     "v": "Zeta Brokers"
+    },
+    {
+     "t": "s",
+     "v": "A-1"
+    },
+    {
+     "t": "d",
+     "v": "2025-04-01"
+    },
+    null,
+    {
+     "t": "n",
+     "v": "12345678.123456789"
+    },
+    {
+     "t": "n",
+     "v": "0"
+    },
+    {
+     "t": "n",
+     "v": "412"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "1.5"
+    },
+    {
+     "t": "n",
+     "v": "0.0000000"
+    },
+    {
+     "t": "s",
+     "v": "Electricity"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Yu"
+    },
+    {
+     "t": "n",
+     "v": "1.00"
+    },
+    {
+     "t": "s",
+     "v": "Maybe"
+    },
+    {
+     "t": "s",
+     "v": "Ended contract paying out"
+    },
+    null,
+    null,
+    null
+   ],
+   [
+    {
+     "t": "s",
+     "v": "9100000001"
+    },
+    {
+     "t": "s",
+     "v": "1900000000001"
+    },
+    {
+     "t": "s",
+     "v": "=1+1"
+    },
+    {
+     "t": "s",
+     "v": "Zeta Brokers"
+    },
+    {
+     "t": "s",
+     "v": "A-1"
+    },
+    {
+     "t": "d",
+     "v": "2025-04-01"
+    },
+    {
+     "t": "d",
+     "v": "2027-03-31"
+    },
+    {
+     "t": "n",
+     "v": "1500.25"
+    },
+    {
+     "t": "n",
+     "v": "30"
+    },
+    {
+     "t": "n",
+     "v": "412"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "t": "n",
+     "v": "0.015"
+    },
+    {
+     "t": "n",
+     "v": "0.1"
+    },
+    {
+     "t": "s",
+     "v": "Electricity"
+    },
+    null,
+    {
+     "t": "s",
+     "v": "Yu"
+    },
+    {
+     "t": "n",
+     "v": "1.00"
+    },
+    {
+     "t": "s",
+     "v": "Yes"
+    },
+    null,
+    null,
+    null,
+    null
+   ]
+  ]
+ }
+}
