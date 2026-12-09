@@ -38,6 +38,7 @@ INCLUDES = {
     "POOL_SCREEN_JS": "parts/pool-screen.js",
     "POOL_SCREEN_CSS": "parts/pool-screen.css",
     "COMMISSION_JS": "parts/commission.js",
+    "COMMISSION_FILES_JS": "parts/commission-files.js",
     "COMMISSION_CSS": "parts/commission.css",
     "DPF_JS": "parts/dpf.js",
     "DPF_CSS": "parts/dpf.css",

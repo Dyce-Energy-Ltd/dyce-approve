@@ -31,20 +31,37 @@
   // SharePoint folder, a GitHub run) come as data-external-href, since the sanitiser follows only page
   // paths: they open in a new tab with no opener, for https on github.com (Dyce-Energy-Ltd) or the Dyce
   // SharePoint host only; anything else does nothing.
+  //
+  // Piece 4 (approving). Finance checks (/finance, and a line's form /finance-check) and Finalise
+  // (/finalise) are pages. The line check form posts to /finance-check (finance_check), Re-check now to
+  // /check-billing (check_billing) and the approve to /finalise (finalise); Review and finalise is a get
+  // form (/finalise?run=&confirm=1), so it asks for the confirm panel as a page and writes nothing. A
+  // refusal of any act (a check refused as stale, ruling R12, or an approve whose counts moved) shows its
+  // sentence and asks the function for the page shown again: the form is drawn anew, so its hidden pins
+  // (the line's decision, the counts) are the ones the function holds now, and the next press is not
+  // stale too. Lines for a run, for a holder of the Finance file tick, carries Commission workbook and
+  // Finance file (the laptop's object tools, with its note): each asks the function's file op for the
+  // run's file through call(), the one fetch, and saves the answer through a Blob link as Pricing saves
+  // its files (no window.open): the Finance file's base64 decoded straight into bytes (the byte order
+  // mark kept), the workbook made from its typed rows with the hub's SheetJS (CeFiles, from
+  // parts/commission-files.js). Hiding the buttons is tidiness: the function checks the tick and the
+  // approving switch on every call.
   // Inlined into hub.html's script by build.py (the COMMISSION_JS include), so it uses the hub's token, me,
-  // gen, where, TOOLS, el, $, say, explain, showSignIn, setCrumb, keepWhere and dvSanitise.
+  // gen, where, TOOLS, ticks, el, $, say, explain, showSignIn, setCrumb, keepWhere, dvSanitise, CE_FINANCE_FILE,
+  // PR_XLSX and CeFiles.
   const CE = (() => {
     const CE_ENDPOINT = "https://rlpnbwjppylhcpybpqim.supabase.co/functions/v1/commission-engine";
     // The function's pages (core.ts PAGE_PIECE). A link or form to any other address is not followed.
-    const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job"]);
-    // A form that posts is an act call; its path names the action. /uplift is a form action only, never a page.
-    const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker", "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load" };
+    const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job", "/finance", "/finance-check", "/finalise"]);
+    // A form that posts is an act call; its path names the action. /uplift and /check-billing are form
+    // actions only, never pages.
+    const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker", "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load", "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise" };
     // The side menu item each page sits under, and the page each item opens.
     const ITEM = { "/runs": "runs", "/run": "runs", "/lines": "lines", "/line": "lines", "/exceptions": "exceptions",
       "/decisions": "decisions", "/decision": "decisions", "/decide": "lines", "/set-broker": "exceptions",
       "/choose-broker": "exceptions", "/resolve": "exceptions", "/availability": "availability", "/availability-month": "availability",
-      "/build-job": "availability", "/load-job": "availability" };
-    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability" };
+      "/build-job": "availability", "/load-job": "availability", "/finance": "finance", "/finance-check": "finance", "/finalise": "finalise" };
+    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise" };
     // What the function counts as blank in a reason (pystr.ts BLANK_CHARACTERS, the laptop's
     // decisions.BLANK_CHARACTERS), and the laptop's sentence for a No without one (deciding.ts).
     const BLANK = " \u00a0\t\r\n";
@@ -109,7 +126,7 @@
       const msg = el("div", { class: "msg", role: "status", "aria-live": "polite", hidden: true });
       const body = el("section", { class: "ce-body" });
       const r = el("div", { id: "ce" }, el("h1", {}, "Commission ", el("em", { text: "Engine" })), msg, body,
-        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers and resolutions you save here are written to dyce-prod straight away." }));
+        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away." }));
       parts = { msg, body };
       r.addEventListener("click", onClick);
       r.addEventListener("auxclick", (e) => { const a = e.target.closest("a"); if (a && body.contains(a)) e.preventDefault(); });
@@ -170,6 +187,7 @@
         if (t.parentElement && t.parentElement.classList.contains("ce-scroll")) continue;
         const w = el("div", { class: "ce-scroll" }); t.replaceWith(w); w.append(t);
       }
+      addDownloads(t);
       const cur = ITEM[t.path];
       for (const b of $("sidemenu").querySelectorAll("button[data-item]")) { if (b.dataset.item === cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
       // A link or form that moved the page under another menu item (a line's run, a decision's
@@ -345,11 +363,68 @@
       return null;
     }
 
+    // ---------- the downloads on Lines (piece 4)
+    // line/change_list.html's note (PY 2.7), its first clause bold as the laptop has it.
+    const FILE_NOTE_BOLD = "Both exports are of the whole run, not of the filter on screen";
+    const FILE_NOTE_REST = ", and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
+    // The month Lines shows a run for: the Month filter's option drawn selected, unless it is the
+    // function's "(no run)" option (filterBox), whose words are not the bare month.
+    function shownRun() {
+      const s = parts.body.querySelector('form.ce-filter-box select[name="run"]');
+      const o = s ? [...s.options].find((x) => x.defaultSelected) : null;
+      return o && o.value && o.textContent === o.value ? o.value : null;
+    }
+    // Commission workbook and Finance file after Lines' totals, as the laptop's object tools sit over
+    // its grid, for a run and a holder of the Finance file tick. The tick alone stands for the function's
+    // Who.canDownload (the tick, and Phil or the approving switch): commission.finance_file is never
+    // released at sign-off (spec 4.2; only commission.approve is), and the release guard on hub.grant
+    // keeps an unreleased tick Phil's, so whoever holds it is Phil, who needs no switch. If it is ever
+    // released this must also read the switch. The function's file op checks both on every call.
+    function addDownloads(t) {
+      if (t.path !== "/lines" || !ticks().includes(CE_FINANCE_FILE)) return;
+      const run = shownRun(), at = parts.body.querySelector(".ce-totals");
+      if (!run || !at) return;
+      at.after(el("div", { class: "ce-files" },
+        el("div", { class: "ce-files-acts" },
+          el("button", { type: "button", "data-ce-file": "workbook", "data-run": run, text: "Commission workbook" }),
+          el("button", { type: "button", "data-ce-file": "finance", "data-run": run, text: "Finance file" })),
+        el("p", { class: "ce-note" }, el("b", { text: FILE_NOTE_BOLD }), FILE_NOTE_REST)));
+    }
+    // A file made in the page, offered to save, as Pricing's saveBytes: the link is made and dropped at once.
+    function saveBytes(f) {
+      const url = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
+      const a = el("a", { href: url, download: f.name }); document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    // One download: the file op for the button's run, then the bytes saved. The page stays as it is; a
+    // refusal shows its sentence. An answer that arrives after a move is dropped (ceGen is not bumped
+    // here, so the page shown is not dropped by it).
+    async function download(b) {
+      const kind = b.getAttribute("data-ce-file"), run = b.getAttribute("data-run");
+      if ((kind !== "workbook" && kind !== "finance") || !run) return;
+      const n = ceGen;
+      const buttons = [...parts.body.querySelectorAll("button[data-ce-file]")];
+      for (const x of buttons) x.disabled = true;
+      say(parts.msg, "Preparing the file…");
+      try {
+        const r = await call("file", { kind, run });
+        if (!still(n)) return;
+        let f;
+        try { f = CeFiles.fileFor(PR_XLSX, kind, r.file); } catch { throw { message: "Unexpected answer from the server." }; }
+        saveBytes(f);
+        say(parts.msg, "");
+      } catch (err) {
+        if (still(n) && !(err && err.signedOut)) say(parts.msg, explain(err), true);
+      } finally { if (still(n)) for (const x of buttons) x.disabled = false; }
+    }
+
     // ---------- links, forms and the Broker list's search
     function onClick(e) {
       if (!parts) return;
       const b = e.target.closest("button[data-ce-save]");
       if (b && parts.body.contains(b)) { const box = b.closest(".ce-decide[data-ce-decide]"); if (box) save(box); return; }
+      const fb = e.target.closest("button[data-ce-file]");
+      if (fb && parts.body.contains(fb)) { download(fb); return; }
       const a = e.target.closest("a");
       if (!a || !parts.body.contains(a)) return;
       e.preventDefault();

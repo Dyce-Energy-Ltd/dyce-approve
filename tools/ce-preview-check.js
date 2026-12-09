@@ -38,11 +38,34 @@
 // asked for after 15 minutes. ?as=ceview sees Availability without Build or Load; ?as=cedecide has no
 // Availability; ?as=cebuild (Build only) has Availability alone, and signing out stops a live build's
 // page being asked for.
+// Approving (piece 4), as Admin Example (Phil Brook before sign-off): Finance checks and Finalise sit
+// under Monthly run between Decisions and Runs, each with the laptop's description as its title; Lines
+// for a run carries Commission workbook and Finance file with the laptop's note; the workbook is saved
+// through a Blob, as Pricing saves its files, and its cells read back with the page's SheetJS as the
+// function sent them; a refused Finance file shows its sentence and saves nothing; an approved run's
+// Finance file is saved byte for byte, its byte order mark kept. Finance checks opens the grid; a Check
+// link opens the line's form; a check refused as stale (the line's decision moved while the form was
+// open) shows the sentence, stays on the form and asks for the form again, so the form now pins the
+// new decision and the next press records the check; a Query with no note is refused in place.
+// Finalise's Re-check now posts check_billing; Review and finalise asks for the confirm panel as a page
+// (a get form) and sends nothing; an Approve whose counts moved is refused in place; Approve posts
+// finalise with the counts the panel showed. ?as=ceview sees Finance checks and Finalise read-only and
+// no downloads; ?as=ceapprove (View, Finance check, Approve and Finance file: a preview convenience, as
+// dyce-prod releases only Approve, so a colleague there never holds Finance check or Finance file)
+// downloads, checks and approves; with &notyet=1 (approving not signed off) every approving page, act and download is refused
+// with the not-yet sentence, though the menu items and buttons show (the function is the gate).
 (() => {
   const PAGES = ["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker",
-    "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job"];
+    "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job",
+    "/finance", "/finance-check", "/finalise"];
   const REFUSAL = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
-  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers and resolutions you save here are written to dyce-prod straight away.";
+  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away.";
+  const NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
+  const WORKBOOK_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const FILE_NOTE = "Both exports are of the whole run, not of the filter on screen, and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
+  const FINANCE_DESC = "Each line's commission recomputed from the source data and set against the run, worst difference first, for Finance to agree or query.";
+  const FINALISE_DESC = "Shows whether the run can be approved, what is blocking it and where each item is fixed, and approves it when nothing is.";
+  const MENU_ALL = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Runs", "Availability"];
   const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
   const HOSTILE = "<img src=x onerror=alert(1)>";
   const CRUMB = "Commission Engine / Monthly run / ";
@@ -68,6 +91,7 @@
   const acts = () => window.__stub.calls.filter((c) => c.op === "act");
   const lastAct = () => { const a = acts(); return a.length ? a[a.length - 1] : null; };
   const msg = () => text("#ce > .msg");
+  const ADMIN_EMAIL = "admin.example@dyce-energy.co.uk";
   const refused = () => $("#ce > .msg").classList.contains("refused");
   const sorted = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
   // Building (piece 3): the calls for one job's page, and how far apart they were asked for.
@@ -88,7 +112,8 @@
     check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") + 1 === tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Runs, Availability", JSON.stringify(side) === JSON.stringify(["Monthly run", "Lines", "Exceptions", "Decisions", "Runs", "Availability"]), JSON.stringify(side));
+    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Runs, Availability", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("Finance checks and Finalise carry the laptop's descriptions", menu("finance") && menu("finance").title === FINANCE_DESC && menu("finalise").title === FINALISE_DESC && !menu("lines").hasAttribute("title"));
     check("Runs is marked", current() && current().item === "runs");
     check("the heading is the tool's", text("#ce > h1") === "Commission Engine");
 
@@ -179,6 +204,7 @@
 
     await decider();
     await building();
+    await approving(ADMIN_EMAIL);
 
     // An answer that arrives after a later move is dropped.
     window.__stub.delay.page = 1500;
@@ -492,7 +518,8 @@
     await until(() => !$("#ce .ce-load-job[data-poll]"), 800);
     const l7 = jobCalls("/load-job", "7");
     check("the load's page is asked for again every 10 seconds until every load has ended", l7.length === 3 && gaps(l7).every((g) => g >= 9900 && g < 11500), l7.length + " calls, gaps " + gaps(l7).join(","));
-    check("the ended loads, and the month rechecked", /Rechecked June 2026/.test(text("#ce .ce-body")) && $$("#ce .ce-load-job a[data-external-href]").length === 2, text("#ce .ce-body").slice(0, 300));
+    // One load since dyce-spine #300 (Load starts the ID625 load only, not the HubSpot load).
+    check("the ended load, and the month rechecked", /Rechecked June 2026/.test(text("#ce .ce-body")) && $$("#ce .ce-load-job a[data-external-href]").length === 1, text("#ce .ce-body").slice(0, 300));
     const run = $("#ce .ce-load-job a[data-external-href]");
     if (run) run.click();
     check("a GitHub run opens in a new tab without an opener", opened.length === 2 && /^https:\/\/github\.com\/Dyce-Energy-Ltd\/[\w.-]+\/actions\/runs\/\d+$/.test(opened[1][0]) && opened[1][2] === "noopener", JSON.stringify(opened[1]));
@@ -546,6 +573,211 @@
     await until(() => heading() === "Runs");
   }
 
+  // ---------- Approving (piece 4)
+  const fileCalls = () => window.__stub.calls.filter((c) => c.op === "file");
+  const lastFile = () => { const c = fileCalls(); return c.length ? c[c.length - 1] : null; };
+  const fileButton = (words) => $$("#ce .ce-files button").find((b) => b.textContent === words);
+  const hidden = (name) => ($(`#ce .ce-body input[type="hidden"][name="${name}"]`) || {}).value;
+  // Saves are caught here: the Blob handed to URL.createObjectURL and the link clicked to save it.
+  // Nothing reaches the disk.
+  function catchSaves() {
+    const saved = [];
+    const realCreate = URL.createObjectURL, realClick = HTMLAnchorElement.prototype.click;
+    const blobs = new Map();
+    URL.createObjectURL = function (b) { const u = realCreate.call(URL, b); blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute("download")) { saved.push({ name: this.getAttribute("download"), blob: blobs.get(this.href) || null, inPage: document.body.contains(this) }); return; }
+      return realClick.call(this);
+    };
+    return { saved, stop() { URL.createObjectURL = realCreate; HTMLAnchorElement.prototype.click = realClick; } };
+  }
+  const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
+  const fromBase64 = (b64) => { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
+  const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  // The saved workbook against the file op's answer: the sheet, the header and every cell.
+  function sameWorkbook(bytes, file) {
+    const wb = PR_XLSX.read(bytes, { type: "array" });
+    if (JSON.stringify(wb.SheetNames) !== JSON.stringify([file.sheet])) return "sheet " + wb.SheetNames.join(",");
+    const ws = wb.Sheets[file.sheet];
+    const at = (r, c) => ws[PR_XLSX.utils.encode_cell({ r, c })];
+    for (let c = 0; c < file.header.length; c++) if (!at(0, c) || at(0, c).v !== file.header[c]) return "header " + c;
+    for (let r = 0; r < file.rows.length; r++) {
+      for (let c = 0; c < file.rows[r].length; c++) {
+        const want = file.rows[r][c], cell = at(r + 1, c);
+        if (want === null) { if (cell) return `cell ${r},${c} should be empty`; continue; }
+        if (!cell) return `cell ${r},${c} missing`;
+        if (want.t === "s" && !(cell.t === "s" && cell.v === want.v)) return `text ${r},${c}`;
+        if (want.t === "n" && !(cell.t === "n" && cell.v === Number(want.v))) return `number ${r},${c}: ${want.v} v ${cell.v}`;
+        if (want.t === "d" && !(cell.t === "n" && cell.w === want.v)) return `date ${r},${c}: ${want.v} v ${cell.w}`;
+      }
+    }
+    return PR_XLSX.utils.decode_range(ws["!ref"]).e.r === file.rows.length ? "" : "row count";
+  }
+
+  // Lines' two downloads, for June26 (the workbook; the Finance file refused, the run being draft)
+  // and May26 (approved: the Finance file saved byte for byte).
+  async function downloads() {
+    menu("lines").click();
+    await until(() => heading() === "Lines" && $("#ce .ce-files"));
+    check("Lines for a run carries Commission workbook and Finance file, after the totals", fileButton("Commission workbook") && fileButton("Finance file") &&
+      $("#ce .ce-totals").nextElementSibling === $("#ce .ce-files"));
+    check("with the laptop's note about the downloads", text("#ce .ce-files .ce-note") === FILE_NOTE && text("#ce .ce-files .ce-note b") === "Both exports are of the whole run, not of the filter on screen", text("#ce .ce-files .ce-note"));
+    const saves = catchSaves();
+    try {
+      let n = fileCalls().length;
+      const pagesBefore = pageCalls().length;
+      fileButton("Commission workbook").click();
+      await until(() => saves.saved.length === 1 && !$$("#ce .ce-files button").some((b) => b.disabled));
+      const wf = lastFile();
+      check("Commission workbook asks the file op for the run's workbook", fileCalls().length === n + 1 && wf.args.kind === "workbook" && wf.args.run === "June26" && sorted(wf.args) === sorted({ kind: "workbook", run: "June26" }), JSON.stringify(wf && wf.args));
+      const w = saves.saved[0];
+      check("the workbook is saved through a Blob link, with the function's name and the workbook type", w && w.name === "Final_Commission_June26_rev2.xlsx" && w.blob && w.blob.type === WORKBOOK_TYPE && w.inPage, JSON.stringify(w && { name: w.name, type: w.blob && w.blob.type }));
+      if (w && w.blob && wf && wf.answer.file) {
+        const bad = sameWorkbook(await bytesOf(w.blob), wf.answer.file);
+        check("its cells read back as the function sent them", bad === "" && wf.answer.file.rows.length > 5, bad);
+      }
+      check("no page is asked for and nothing else opens", pageCalls().length === pagesBefore && heading() === "Lines" && msg() === "", msg());
+      // The Finance file of a draft run: the function's refusal, nothing saved.
+      n = fileCalls().length;
+      fileButton("Finance file").click();
+      await until(() => fileCalls().length > n && refused());
+      check("a refused Finance file shows its sentence and saves nothing", lastFile().args.kind === "finance" && msg() === "The Finance file for June26 is not available: the run is draft, and only an approved run produces a payment file." && saves.saved.length === 1, msg());
+      // May26, approved: the Finance file's bytes as sent.
+      $('#ce select[name="run"]').value = "May26";
+      $$("#ce .ce-filter-acts button").find((b) => b.textContent === "Apply").click();
+      await until(() => heading() === "Lines" && fileButton("Finance file") && fileButton("Finance file").getAttribute("data-run") === "May26");
+      check("the buttons follow the month shown", !!fileButton("Finance file") && msg() === "", msg());
+      n = fileCalls().length;
+      fileButton("Finance file").click();
+      await until(() => saves.saved.length === 2);
+      const ff = lastFile(), f = saves.saved[1];
+      check("Finance file asks the file op for the month's Finance file", ff.args.kind === "finance" && ff.args.run === "May26", JSON.stringify(ff.args));
+      check("it is saved with the function's name, as text/csv", f && /^Commission_To_Pay_Finance_May26_approved_\d{8}\.csv$/.test(f.name) && f.name === ff.answer.file.name && f.blob && f.blob.type === "text/csv", JSON.stringify(f && { name: f.name, type: f.blob && f.blob.type }));
+      if (f && f.blob) {
+        const got = await bytesOf(f.blob), sent = fromBase64(ff.answer.file.base64);
+        check("byte for byte as the function sent them, the byte order mark first", sameBytes(got, sent) && got[0] === 0xef && got[1] === 0xbb && got[2] === 0xbf && got.length > 100, got.length + " v " + sent.length);
+      }
+      // A file answer that is not the function's shape is not saved.
+      window.__stub.fileAnswer = { ok: true, file: { name: "x.html", type: "text/html", base64: "" } };
+      fileButton("Finance file").click();
+      await until(() => refused());
+      delete window.__stub.fileAnswer;
+      check("an unexpected file answer is not saved", msg() === "Unexpected answer from the server." && saves.saved.length === 2, msg());
+    } finally { saves.stop(); }
+  }
+
+  // Finance checks: the grid, a line's form, a stale refusal that asks for the form again, a check.
+  async function financeChecks() {
+    menu("finance").click();
+    await until(() => heading() === "Finance checks: June26");
+    check("Finance checks opens the grid under its own item", heading() === "Finance checks: June26" && current().item === "finance" && text("#crumb") === CRUMB + "Finance checks", heading() + " / " + text("#crumb"));
+    check("the call carries the path and no query", lastCall().args.path === "/finance" && JSON.stringify(lastCall().args.query) === "{}", JSON.stringify(lastCall().args));
+    const checkLink = link("/finance-check?run=June26&line=503&p=1");
+    check("each line has its Check link", !!checkLink && $$("#ce .ce-body a").filter((a) => /^\/finance-check\?/.test(a.getAttribute("data-dv-href") || "")).length >= 10);
+    if (!checkLink) return;
+    checkLink.click();
+    await until(() => heading() === "Record a check: line 503");
+    check("Check opens the line's form, still under Finance checks", heading() === "Record a check: line 503" && current().item === "finance", heading());
+    check("the form pins the decision the page read", hidden("shown_decision_id") === "7001" && /decision 7001/.test(text("#ce .ce-fields")), hidden("shown_decision_id"));
+    const form = () => $('#ce form[method="post"][action="/finance-check"]');
+    const press = () => form().querySelector('button[type="submit"]').click();
+    // Stale: the line's decision moved while the form was open.
+    let n = acts().length;
+    const asked = pageCalls().length;
+    form().querySelector('select[name="outcome"]').value = "agreed";
+    press();
+    await until(() => acts().length > n && refused() && pageCalls().length > asked && !$("#ce").getAttribute("aria-busy"));
+    check("the check posts its form as finance_check", lastAct().action === "finance_check" && sorted(lastAct().args.fields) === sorted({
+      run: ["June26"], line: ["503"], p: ["1"], shown_decision_id: ["7001"], shown_reported: [lastAct().args.fields.shown_reported[0]],
+      shown_recomputed: [lastAct().args.fields.shown_recomputed[0]], outcome: ["agreed"], note: [""] }), JSON.stringify(lastAct().args));
+    check("a stale check is refused with the sentence, on the form", lastAct().status === 409 && /^This line changed while the check form was open: its decision moved\. Nothing was written\./.test(msg()) && heading() === "Record a check: line 503", msg());
+    check("and the form is asked for again, so it now pins the new decision", pageCalls().length === asked + 1 && lastCall().args.path === "/finance-check" && hidden("shown_decision_id") === "7005" && /decision 7005/.test(text("#ce .ce-fields")), hidden("shown_decision_id"));
+    // A Query with no note: refused, on the form.
+    n = acts().length;
+    form().querySelector('select[name="outcome"]').value = "queried";
+    press();
+    await until(() => acts().length > n && refused() && !$("#ce").getAttribute("aria-busy"));
+    check("a Query with no note is refused, on the form", msg() === "A note is required when agreeing with a note or querying." && heading() === "Record a check: line 503" && hidden("shown_decision_id") === "7005", msg());
+    // Pressed again on the new pin: recorded, and back to the grid's page.
+    n = acts().length;
+    form().querySelector('select[name="outcome"]').value = "agreed_with_note";
+    form().querySelector('input[name="note"]').value = "Matches the statement " + HOSTILE;
+    press();
+    await until(() => acts().length > n && heading() === "Finance checks: June26" && msg() === "Check recorded against line 503.");
+    check("the check on the new pin is recorded and the grid's page shown", lastAct().status === 200 && lastAct().args.fields.shown_decision_id[0] === "7005" &&
+      lastAct().args.fields.note[0] === "Matches the statement " + HOSTILE && msg() === "Check recorded against line 503." && !refused() && !$("#ce img") &&
+      JSON.stringify(lastCall().args.query) === '{"run":["June26"],"p":["1"]}', msg() + " " + JSON.stringify(lastCall().args));
+  }
+
+  // Finalise: Re-check now, the confirm panel as a page, a refused Approve, the approve.
+  async function finalise(email) {
+    menu("finalise").click();
+    await until(() => heading() === "Finalise June26");
+    check("Finalise opens its page under its own item", heading() === "Finalise June26" && current().item === "finalise" && text("#crumb") === CRUMB + "Finalise", heading());
+    check("with call 5's sentence", /Invoices, reopening and ad-hoc cases are still on the laptop until they move to DNA Hub\./.test(text("#ce .ce-body")));
+    let n = acts().length;
+    const recheck = $('#ce form[method="post"][action="/check-billing"] button');
+    check("Re-check now is drawn", !!recheck);
+    if (!recheck) return;
+    recheck.click();
+    await until(() => acts().length > n && /^Re-checked June26/.test(msg()) && !$("#ce").getAttribute("aria-busy"));
+    check("Re-check now posts check_billing with the run, and the page comes back with the outcome", lastAct().action === "check_billing" && JSON.stringify(lastAct().args.fields) === '{"run":["June26"]}' &&
+      heading() === "Finalise June26" && /^Re-checked June26: every payable broker has a billing record/.test(msg()) && !refused(), msg());
+    n = acts().length;
+    const review = $$('#ce form[method="get"][action="/finalise"] button').find((b) => b.textContent === "Review and finalise");
+    check("Review and finalise is drawn once every gate passes", !!review);
+    if (!review) return;
+    review.click();
+    await until(() => $$("#ce h3").some((h) => h.textContent === "Confirm"));
+    check("Review and finalise asks for the confirm panel as a page and sends nothing", acts().length === n && lastCall().args.path === "/finalise" &&
+      sorted(lastCall().args.query) === sorted({ run: ["June26"], confirm: ["1"] }) && current().item === "finalise", JSON.stringify(lastCall().args));
+    const approveForm = () => $('#ce form[method="post"][action="/finalise"]');
+    check("the panel says what is approved and that it sends nothing", /You are about to approve June26 revision 2, paying .*This records your name against the run\. It sends nothing\./.test(text("#ce .ce-body")) && !!approveForm());
+    // An Approve whose counts moved: refused in place, nothing approved.
+    n = acts().length;
+    approveForm().querySelector('input[name="seen_maybe"]').value = "3";
+    approveForm().querySelector('button[type="submit"]').click();
+    await until(() => acts().length > n && refused() && !$("#ce").getAttribute("aria-busy"));
+    check("an Approve whose counts moved is refused, and the panel drawn again", lastAct().action === "finalise" && lastAct().status === 409 &&
+      /^The run changed while this page was open\./.test(msg()) && !!approveForm() && approveForm().querySelector('input[name="seen_maybe"]').value === "0", msg());
+    n = acts().length;
+    approveForm().querySelector('button[type="submit"]').click();
+    await until(() => acts().length > n && msg() === "June26 approved by " + email + "." && !$("#ce").getAttribute("aria-busy"));
+    check("Approve posts finalise with the run id and the counts the panel showed", sorted(lastAct().args.fields) === sorted({ run: ["June26"], run_id: ["11111111-1111-4111-8111-111111111111"], seen_maybe: ["0"], seen_blocking: ["0"], confirmed: ["1"] }), JSON.stringify(lastAct().args));
+    check("then the run's Finalise page, with the message", msg() === "June26 approved by " + email + "." && heading() === "Finalise June26" &&
+      JSON.stringify(lastCall().args.query) === '{"run":["June26"]}', msg());
+  }
+
+  async function approving(email) {
+    await downloads();
+    await financeChecks();
+    await finalise(email);
+  }
+
+  // View, Finance check, Approve and Finance file. With notyet=1, approving is not signed off.
+  async function ceapprove() {
+    if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
+    const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
+    check("the side menu is the whole Monthly run", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    if (q.get("notyet") !== "1") { await approving("fin.example@dyce-energy.co.uk"); return; }
+    for (const id of ["finance", "finalise"]) {
+      menu(id).click();
+      await until(() => refused());
+      check(id + " is refused with the not-yet sentence", msg() === NOT_YET && lastCall().args.path === "/" + id && lastCall().status === 403, msg());
+      menu("runs").click();
+      await until(() => heading() === "Runs" && !refused());
+    }
+    menu("lines").click();
+    await until(() => heading() === "Lines" && $("#ce .ce-files"));
+    const saves = catchSaves();
+    try {
+      fileButton("Commission workbook").click();
+      await until(() => refused());
+      check("a download is refused with the not-yet sentence, and nothing saved", msg() === NOT_YET && lastFile().status === 403 && saves.saved.length === 0, msg());
+    } finally { saves.stop(); }
+    check("nothing is written", acts().length === 0, JSON.stringify(acts()));
+  }
+
   async function ceview() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     menu("lines").click();
@@ -558,7 +790,18 @@
     menu("availability").click();
     await until(() => heading() === "Month availability");
     check("View opens Availability, with no Build or Load column and no form that posts", heading() === "Month availability" && !heads().includes("Build") && !heads().includes("Load") && !$('#ce form[method="post"]'), heads().join(","));
-    check("nothing is sent", acts().length === 0, JSON.stringify(acts()));
+    // Approving (piece 4) read-only: the grid with no Check link, Finalise with no button that writes,
+    // and no downloads on Lines.
+    menu("finance").click();
+    await until(() => heading() === "Finance checks: June26");
+    check("View opens Finance checks with no Check link", heading() === "Finance checks: June26" && !$$("#ce .ce-body a").some((a) => /^\/finance-check/.test(a.getAttribute("data-dv-href") || "")), heading());
+    menu("finalise").click();
+    await until(() => heading() === "Finalise June26");
+    check("View opens Finalise with no Re-check now or Review and finalise", heading() === "Finalise June26" && !$("#ce .ce-body form"), heading());
+    menu("lines").click();
+    await until(() => heading() === "Lines" && $("#ce .ce-table"));
+    check("no downloads without the Finance file tick", !$("#ce .ce-files"));
+    check("nothing is sent", acts().length === 0 && fileCalls().length === 0, JSON.stringify(acts()));
   }
 
   async function viewer() {
@@ -607,5 +850,5 @@
     check("signing out stops the asks", jobCalls("/build-job", "42").length >= 2 && pageCalls().length === after && !$("#ce"), after + " then " + pageCalls().length);
   }
 
-  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
+  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
 })();
