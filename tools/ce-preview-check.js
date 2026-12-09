@@ -762,6 +762,12 @@
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
     check("the side menu is the whole Monthly run, Not paid after Finalise", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
     check("Not paid carries its description as its title", !!menu("not_paid") && menu("not_paid").title === "Decisions not to pay a broker or lines on an approved run, and why.", menu("not_paid") && menu("not_paid").title);
+    // The function's own page: Not paid for the latest run (June26, a draft), with its note that a decision
+    // can be recorded once the run is approved, under its own menu item, and no record link or form (no run to record on).
+    menu("not_paid").click();
+    await until(() => heading() === "Not paid June26");
+    check("Not paid opens the function's page under its own item", heading() === "Not paid June26" && current().item === "not_paid" && text("#crumb") === CRUMB + "Not paid", heading());
+    check("it carries the function's note and records nothing on a draft run", /Not paid decisions can be recorded once the run is approved\./.test(text("#ce .ce-body")) && !$('#ce a[href^="/not-paid-record"]') && !$('#ce form[method="post"]'), text("#ce .ce-body").slice(0, 300));
   }
   async function ceapprove() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
