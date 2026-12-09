@@ -1,0 +1,95 @@
+/* Billing Readiness > Flows received, on the hub's tokens and scoped to #jf. It is a dashboard, so
+   the status colours are used for the lights alone, each with its word in the cell: green for a
+   flow received (Yes), red for one not yet received (No), a hollow grey dot where it does not
+   apply (N/A). Magenta is a graphic only: the figures, the line on top of a tile for a flow needed
+   to bill, the open sub-tab's rule and the row under the pointer. Text is 14px and the table is
+   centred with faint cell borders, so a type's meters fit one screen where they can. */
+#jf {
+  --status-ok: #187244; --status-ok-wash: #E2F3E9; --status-ok-edge: #A5CCB8;
+  --status-critical: #B5281F; --status-critical-wash: #FBE0DD; --status-critical-edge: #E6A9A4;
+  --status-neutral: #5B6B72;
+}
+#jf .jf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; line-height: 20px; color: var(--muted); }
+#jf .jf-meta:has(.jf-read:empty) .jf-read { display: none; }
+#jf > .msg { margin-top: 10px; }
+#jf .jf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; }
+#jf input.jf-search { flex: 1 1 260px; max-width: 380px; font-size: 14px; padding: 8px 12px; }
+#jf .jf-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#jf .jf-pills-label { font-size: 10px; line-height: 14px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+#jf .jf-pill { font: inherit; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--ink); background: var(--surface); border: 1px solid var(--hairline); border-radius: 999px; padding: 4px 10px 4px 5px; white-space: nowrap; }
+#jf button.jf-pill { cursor: pointer; }
+#jf button.jf-pill:hover { border-color: var(--ink); }
+#jf .jf-pill-all { border: 2px solid var(--brand-navy); padding: 3px 10px; font-weight: 800; }
+#jf .jf-pill-name { font-weight: 800; }
+#jf .jf-pill-fig { font-variant-numeric: tabular-nums; color: var(--muted); }
+#jf .jf-pill-all .jf-pill-fig { color: var(--ink); }
+#jf svg.jf-pie { display: block; flex: none; }
+#jf .jf-pie-bg { fill: var(--hairline); }
+#jf .jf-pie-on { fill: var(--status-ok); }
+
+/* The five sub-tabs: the open one has a magenta rule under it. */
+#jf .jf-tabs { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-top: 14px; border-bottom: 1px solid var(--hairline); }
+#jf .jf-tab { font: inherit; font-size: 14px; line-height: 20px; font-weight: 800; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 7px; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+#jf .jf-tab:hover { color: var(--ink); }
+#jf .jf-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand-magenta); }
+#jf .jf-count { display: inline-block; min-width: 22px; margin-left: 2px; padding: 0 6px; border-radius: 999px; background: var(--surface-raised); color: var(--ink); font-size: 12px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+
+#jf .jf-panel { padding-top: 12px; }
+#jf .jf-panel h2 { font-size: 23px; line-height: 30px; }
+#jf .jf-intro { margin: 6px 0 0; max-width: 110ch; font-size: 14px; line-height: 22px; color: var(--ink); }
+#jf .jf-intro b { font-weight: 800; }
+
+/* Tiles: a figure in magenta over its label; a flow needed to bill has a magenta line on top. */
+#jf .jf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; margin-top: 12px; }
+#jf .jf-tile { display: grid; align-content: start; gap: 0; padding: 6px 10px 7px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: inset 0 3px 0 var(--hairline); }
+#jf .jf-tile.need { box-shadow: inset 0 3px 0 var(--brand-magenta); }
+#jf .jf-fig { font-size: 20px; line-height: 26px; font-weight: 800; color: var(--brand-magenta); font-variant-numeric: tabular-nums; }
+#jf .jf-tl { font-size: 12px; line-height: 16px; font-weight: 800; color: var(--ink); }
+#jf .jf-ts { font-size: 11px; line-height: 14px; color: var(--muted); }
+
+#jf .jf-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 14px; }
+#jf .jf-count-line { margin: 0; font-size: 13px; line-height: 20px; color: var(--muted); }
+
+/* The table: centred, faint borders, the header and filters held at the top as it scrolls. */
+#jf .jf-wrap { width: fit-content; max-width: 100%; margin: 8px auto 0; max-height: 72vh; overflow: auto; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); }
+#jf table.jf-table { border-collapse: separate; border-spacing: 0; margin: 0 auto; width: auto; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+#jf .jf-table thead { position: sticky; top: 0; z-index: 2; }
+#jf .jf-table th, #jf .jf-table td { padding: 4px 5px; border-right: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); text-align: center; vertical-align: middle; background: var(--surface); }
+#jf .jf-table tr > :last-child { border-right: 0; }
+#jf .jf-table tbody tr:last-child > * { border-bottom: 0; }
+#jf .jf-table thead th { padding: 0; vertical-align: bottom; border-bottom: 1px solid var(--ink); font-weight: 400; }
+#jf .jf-table th.jf-h-text, #jf .jf-table td.jf-c-mpxn, #jf .jf-table td.jf-c-business_name, #jf .jf-table td.jf-c-meter_number { text-align: left; }
+#jf .jf-table td.jf-c-business_name { min-width: 110px; }
+#jf .jf-h-date .jf-hcode { white-space: normal; }
+#jf .jf-table td.jf-c-mpxn, #jf .jf-table td.jf-c-contract_start_date, #jf .jf-table td.jf-c-contract_end_date { white-space: nowrap; }
+#jf .jf-sort { font: inherit; display: grid; justify-items: center; gap: 0; width: 100%; padding: 6px 3px 5px; border: 0; background: transparent; color: var(--ink); cursor: pointer; text-align: inherit; }
+#jf .jf-h-text .jf-sort { justify-items: start; }
+#jf .jf-hcode { font-size: 12px; line-height: 16px; font-weight: 800; white-space: nowrap; }
+#jf .jf-hneed { font-size: 10px; line-height: 13px; color: var(--muted); white-space: nowrap; }
+#jf th.need .jf-hneed { color: var(--ink); font-weight: 800; }
+#jf .jf-arrow { font-size: 10px; line-height: 12px; color: var(--muted); }
+#jf th[aria-sort] .jf-arrow { color: var(--ink); }
+#jf .jf-sort:hover { background: var(--surface-raised); }
+#jf .jf-filters td { padding: 4px; background: var(--surface-raised); border-bottom: 1px solid var(--ink); }
+#jf input.jf-ftext, #jf select.jf-fsel { font: inherit; font-size: 12px; line-height: 16px; color: var(--ink); background: var(--field); border: 1px solid var(--hairline); border-radius: 6px; padding: 3px 2px; width: 100%; min-width: 40px; }
+#jf input.jf-ftext::placeholder { color: var(--muted); opacity: 0.7; }
+
+/* Lights: the dot, and a wash in the cell with a 2px white border. */
+#jf td.jf-l { min-width: 42px; white-space: nowrap; }
+#jf .jf-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
+#jf td.jf-yes { background: var(--status-ok-wash); box-shadow: inset 0 0 0 2px var(--surface); }
+#jf td.jf-yes .jf-dot { background: var(--status-ok); }
+#jf td.jf-no { background: var(--status-critical-wash); box-shadow: inset 0 0 0 2px var(--surface); }
+#jf td.jf-no .jf-dot { background: var(--status-critical); }
+#jf td.jf-na .jf-dot { border: 2px solid var(--status-neutral); background: transparent; }
+#jf td.jf-blank { color: var(--muted); }
+#jf .jf-lt { margin-left: 6px; font-size: 12px; }
+#jf .jf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Hover, as the hub's other tables: the row fills with the magenta tint and shows a magenta rule
+   on its left edge; the lights keep their colour. */
+#jf .jf-table tbody tr > * { transition: background-color 160ms ease, box-shadow 160ms ease; }
+#jf .jf-table tbody tr:hover > :not(.jf-yes):not(.jf-no) { background: var(--magenta-tint); }
+#jf .jf-table tbody tr:hover > :first-child { box-shadow: inset 4px 0 0 var(--brand-magenta); }
+
+#jf .jf-loaded { margin: 22px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
