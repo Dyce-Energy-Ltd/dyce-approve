@@ -29,6 +29,15 @@
 // are drawn in steps ("step" on the request), as the stub answers successive asks: build 41 (June26)
 // from Topping up brokers to Finished, build 42 staying live, and load 7 from waiting for GitHub to
 // every load ended, its GitHub answers invented here (no request leaves Node).
+//
+// Piece 4 (approving): a fifth person, who can view, check and approve (the stub's Fin Example), and the
+// Admin Example can check and approve too ("+approve" in "who"). The Finance checks grid for June26 is drawn
+// over invented recompute reads (the ID625 deltas made up from the lines), each line's check form at the
+// address the grid links to, line 503's in two steps (its decision 7001, then 7005, as if someone decided it
+// again while the form was open), and Finalise for June26 with every gate passing (an invented clear
+// gate_findings), its confirm panel included. CE_FILES holds the file op's answers, made by the function's
+// own exports.ts over the same invented lines, for each month and both downloads; CE_SAY gains the
+// approving sentences and the pin each line's check must carry.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,16 +64,25 @@ const { goldenCases } = await load('golden-cases.ts');
 const { makeAvailabilityView } = await load('availability.ts');
 const { makeLoadJobView, newRun, WORKFLOWS, LIVE: LOAD_LIVE, hhmm } = await load('load.ts');
 const { STARTED } = await load('build-job.ts');
+const { files: fileAnswer } = await load('exports.ts');
+const { checkRecordedMessage, CHECK_STALE } = await load('writes.ts');
+const { CHOOSE_OUTCOME_REFUSAL, NOTE_REQUIRED_REFUSAL } = await load('recompute.ts');
+const { checkOutcome } = await load('billing.ts');
+const { approvedMessage, countsMovedRefusal } = await load('finalise.ts');
 const FIX = JSON.parse(readFileSync(join(folder, 'golden', 'fixtures.json'), 'utf8')).exceptions;
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 // Who the pages are drawn for, each with the stub's name for them: the stub's Admin Example, who can
 // decide and build, someone who can only decide, someone who can only view and someone who can only build.
-const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true };
-const PEOPLE = [['decide+build', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false }],
-  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false }],
-  ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true }]];
+// Piece 4: the approving flags (canFinanceCheck, canApprove, canDownload) for the Admin Example and Fin Example.
+const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: false };
+const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
+const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING };
+const PEOPLE = [['decide+build+approve', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false, ...NO_APPROVING }],
+  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING }],
+  ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING }],
+  ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -209,6 +227,30 @@ const db = {
   liveLoad: async () => null,
   buildJob: async (id) => copy(BUILD_JOBS[id] ?? null),
   loadJob: async (id) => copy(LOAD_JOBS[id] ?? null),
+  // Approving (piece 4): the Finance checks reads, Finalise's clear gate, and the downloads' reads.
+  recomputeInputs: async (runId) => ({ missing: null,
+    spine: linesOf(runId).map((l) => ({ line_id: l.line_id, in_arrears: l.source === 'Yu Energy', in_upfront: false,
+      usage_kwh_delta: DELTAS[l.line_id] ?? l.usage_kwh_in_month, days_delta: l.usage_kwh_in_month === null ? null : '30' })),
+    lines: linesOf(runId).map((l) => ({ line_id: l.line_id, run_id: l.run_id, source: l.source, broker_due_gbp: l.broker_due_gbp,
+      rule_pay: l.rule_pay, rule_comments: l.rule_comments, contract_end: l.contract_end, effective_broker_id: l.effective_broker_id,
+      effective_broker_name: l.effective_broker_name, customer_name: l.customer_name, mpxn: l.mpxn, uplift_ur_ppkwh: l.uplift_ur_ppkwh,
+      uplift_sc_ppday: l.uplift_sc_ppday, current_decision_id: l.current_decision_id, decided_pay: l.decided_pay,
+      decided_by: l.decided_by, decided_reason: l.decided_reason })) }),
+  financeChecks: async () => [],
+  lineChecks: async (runId, lineId) => (lineId === '503' ? copy(LINE_503_CHECKS) : []),
+  gateFindings: async (runId) => (RUNS.some((r) => r.run_id === runId) ? copy(CLEAR_GATE) : null),
+  gateCounts: async (runId) => (RUNS.some((r) => r.run_id === runId) ? { undecided_maybe: 0, blocking: 0 } : null),
+  brokerNames: async (ids) => new Map(LINES.filter((l) => ids.includes(l.effective_broker_id)).map((l) => [l.effective_broker_id, l.effective_broker_name])),
+  finaliseLookups: async () => ({ labels: [], exceptions: [], brokerKeys: new Map(), lineIds: [] }),
+  exportLines: async (runId) => (runId === JUNE || runId === MAY ? LINES.slice().sort((a, b) =>
+    (a.source < b.source ? -1 : a.source > b.source ? 1 : a.line_ref < b.line_ref ? -1 : a.line_ref > b.line_ref ? 1 : 0))
+    .map((l) => ({ contract_id: l.contract_id, mpxn: l.mpxn, customer_name: l.customer_name, account_number: l.account_number,
+      contract_start: l.contract_start, contract_end: l.contract_end, usage_kwh_in_month: l.usage_kwh_in_month,
+      contract_days_in_month: l.contract_days_in_month, contract_days_accumulated: l.contract_days_accumulated,
+      uplift_ur_ppkwh: l.uplift_ur_ppkwh, uplift_sc_ppday: l.uplift_sc_ppday, fuel: l.fuel, flags: l.flags, source: l.source,
+      broker_due_gbp: l.broker_due_gbp, rule_pay: l.rule_pay, rule_comments: l.rule_comments, decided_pay: l.decided_pay,
+      decided_by: l.decided_by, decided_at: l.decided_at, effective_broker_id: l.effective_broker_id })) : []),
+  currentInvoices: async () => [],
   loadUpdate: async (id, loads, finished, message) => {
     const j = LOAD_JOBS[id];
     if (loads !== null) j.loads = copy(loads);
@@ -217,6 +259,17 @@ const db = {
     return { outcome: 'written' };
   },
 };
+
+// ---- approving (piece 4): invented recompute deltas (a few lines differ from the run), an earlier check on
+// line 503, and a gate with nothing outstanding. May26's downloads read the same invented lines.
+const MAY = '22222222-2222-4222-8222-222222222222';
+const DELTAS = { 505: '12000.000000', 507: '1000.000000', 512: '1100.000000' };
+const LINE_503_CHECKS = [{ check_id: '8001', check_type: 'recompute', outcome: 'queried', reported_value: '18.520000',
+  recomputed_value: '18.517500', variance: '0.002500', note: 'Asked Yu for the July statement.', checked_by: 'fin.example@dyce-energy.co.uk',
+  checked_at: '2026-11-12T09:30:00.000000Z' }];
+// The decision each line's check must pin, as the stub checks it (line 503's moves in its second step).
+const CHECK_PINS = Object.fromEntries(LINES.map((l) => [l.line_id, l.current_decision_id ?? '']));
+const CLEAR_GATE = { undecided_maybe: 0, other_blocking: 0, billing: { missing: [], no_prefix: [], no_figure: [] }, unbrokered: [], open: {} };
 
 // ---- building (piece 3): the golden grid's invented reads, two builds and a load, all made up.
 const READS = goldenCases('gridRows', 'availability-cases.json')[0].args[1];
@@ -235,7 +288,7 @@ const BUILD_JOBS = { 42: job({ build_job_id: '42', stage: 'Reading HubSpot deals
 const LOADER = 'example-loader';
 const LOAD_JOBS = { 7: { load_job_id: '7', month_token: 'June26', requested_by: ADMIN.email, requested_at: at(120),
   loads: WORKFLOWS.map((w) => newRun(w, '2026-06-01', at(119), LOADER)), finished_at: null, message: null } };
-// GitHub as the load's page sees it at each step: no run yet, both running, both ended.
+// GitHub as the load's page sees it at each step: no run yet, running, ended (one workflow since dyce-spine #300).
 let loadStep = 0;
 const RUN_IDS = { 'Dyce-Energy-Ltd/dyce-data-pipelines': 9100000001, 'Dyce-Energy-Ltd/hubspot-supabase': 9100000002 };
 const runOf = (repo, status, conclusion) => ({ id: RUN_IDS[repo], created_at: at(110).slice(0, 19) + 'Z', event: 'workflow_dispatch',
@@ -263,6 +316,9 @@ const REQUESTS = [
   ['/decisions', {}], ['/decisions', { decided_pay: ['Yes'] }],
   ['/decision', { id: ['7003'] }],
   ['/line', { id: ['999'] }],
+  ['/finance', {}], ['/finance', { run: ['June26'], p: ['1'] }], ['/finance', { run: ['May26'] }],
+  ['/finalise', {}], ['/finalise', { run: ['June26'] }], ['/finalise', { run: ['June26'], confirm: ['1'] }],
+  ['/finalise', { run: ['May26'] }],
 ];
 
 // A request's query from an address's or a form's pairs, every value kept.
@@ -372,6 +428,35 @@ for (loadStep = 0; loadStep < 3; loadStep++) {
   keep('/load-job', { id: ['7'] }, await draw('/load-job', { id: ['7'] }, ADMIN), loadStep);
 }
 
+// Approving: each line's check form, at the address the Check links on the grid give, for the person who
+// can check; line 503's in two steps, its decision moved to 7005 between them.
+const finance = answers.find((a) => a.requests.some((r) => r.path === '/finance' && JSON.stringify(r.query) === '{}') &&
+  (a.who ?? []).includes('decide+build+approve'));
+for (const m of (finance?.html ?? '').matchAll(/href="(\/finance-check\?[^"]*)"/g)) {
+  const u = new URL(unesc(m[1]), 'https://ce.invalid');
+  const query = queryOf(u.searchParams);
+  if (query.line[0] !== '503') { keep(u.pathname, query, await draw(u.pathname, query, ADMIN)); continue; }
+  keep(u.pathname, query, await draw(u.pathname, query, ADMIN), 0);
+  const l = LINES.find((x) => x.line_id === '503');
+  const was = { ...l };
+  Object.assign(l, { current_decision_id: '7005', decided_pay: 'No', decided_by: 'sam@example.test', decided_reason: 'Not due this month.' });
+  keep(u.pathname, query, await draw(u.pathname, query, ADMIN), 1);
+  CHECK_PINS['503'] = '7005';
+  Object.assign(l, was);
+}
+// The file op's answers: exports.ts over the stand-in reads, for every month and both downloads.
+const FILES = {};
+for (const token of [...new Set(RUNS.map((r) => r.month_token))]) {
+  for (const kind of ['workbook', 'finance']) {
+    try {
+      FILES[`${kind}|${token}`] = { status: 200, ...await fileAnswer({ db, session: null, body: {}, kind, run: token }) };
+    } catch (e) {
+      if (!(e instanceof UserError)) throw e;
+      FILES[`${kind}|${token}`] = { status: e.status, error: e.message };
+    }
+  }
+}
+
 // The function's own sentences, for the stub's act answers.
 const SAY = {
   noReason: say.validate('No', ''),
@@ -387,18 +472,28 @@ const SAY = {
   resolved1: say.resolvedMessage(1, 0), resolved2: say.resolvedMessage(2, 0),
   buildStarted: STARTED,
   loadLive: LOAD_LIVE.replace('{at}', hhmm(LOAD_JOBS[7].requested_at)).replace('{who}', ADMIN.email),
+  checkChoose: CHOOSE_OUTCOME_REFUSAL,
+  checkNote: NOTE_REQUIRED_REFUSAL,
+  checkStale: CHECK_STALE,
+  checkRecorded: checkRecordedMessage('{line}'),
+  checkPins: CHECK_PINS,
+  rechecked: checkOutcome('June26', {}, {}),
+  countsMoved: countsMovedRefusal([0, 0]),
+  approved: approvedMessage('June26', '{email}'),
 };
 
 // ASCII only, and no "</" or "<!", so the stub is safe inside the page's <script>.
 const safe = (v) => JSON.stringify(v).replace(/[^\x00-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
   .replaceAll('</', '<\\/').replaceAll('<!', '<\\u0021');
 const lines = answers.map((a) => '    ' + safe(a) + ',');
+const fileLines = Object.entries(FILES).map(([k, v]) => `    ${safe(k)}: ${safe(v)}`);
 const sayLines = Object.entries(SAY).map(([k, v]) => `    ${k}: ${safe(v)}`);
 const stub = readFileSync(STUB, 'utf8');
 const start = stub.indexOf(BEGIN), end = stub.indexOf(END);
 if (start < 0 || end < start) throw new Error(`${STUB} has no ${BEGIN.trim()} ... ${END.trim()} block`);
 const head = stub.slice(0, start) + BEGIN + ": made by tools/ce-preview-pages.mjs from dyce-spine's commission-engine function. Do not edit by hand.\n";
 writeFileSync(STUB, head + '  var CE_PAGES = [\n' + lines.join('\n') + '\n  ];\n' +
-  '  var CE_SAY = {\n' + sayLines.join(',\n') + '\n  };\n' + stub.slice(end), 'utf8');
+  '  var CE_SAY = {\n' + sayLines.join(',\n') + '\n  };\n' +
+  '  var CE_FILES = {\n' + fileLines.join(',\n') + '\n  };\n' + stub.slice(end), 'utf8');
 const count = answers.reduce((n, a) => n + a.requests.length, 0);
-console.log(`wrote ${answers.length} answers for ${count} requests and ${Object.keys(SAY).length} sentences into ${STUB}`);
+console.log(`wrote ${answers.length} answers for ${count} requests, ${Object.keys(SAY).length} sentences and ${Object.keys(FILES).length} file answers into ${STUB}`);

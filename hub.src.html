@@ -845,6 +845,11 @@ const PR_HEALTH = {{PRICING_HEALTH}};
 // The DPF figures tab's template, workbook and value logic (dpf/import.js); it uses PR_XLSX above.
 const DPF_IMPORT = {{DPF_IMPORT}};
 </script>
+<!-- The Commission Engine's downloads (window.CeFiles): the file op's answer checked and made into the
+     bytes to save, the workbook with PR_XLSX above. Inlined by build.py from parts/commission-files.js. -->
+<script>
+{{COMMISSION_FILES_JS}}
+</script>
 <script>
 (() => {
   const ENDPOINT = "https://rlpnbwjppylhcpybpqim.supabase.co/functions/v1/comms-web";
@@ -911,6 +916,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   const POOL_REVIEW = "dashboard_pool.review";
   const PR_VIEW = "pricing.view";
   const CE_VIEW = "commission.view", CE_DECIDE = "commission.decide", CE_BUILD = "commission.build";
+  const CE_FINANCE_CHECK = "commission.finance_check", CE_APPROVE = "commission.approve", CE_FINANCE_FILE = "commission.finance_file";
   const DPF_VIEW = "dpf.view", DPF_ENTER = "dpf.enter";
   const TOOLS = [
     { id: "broker_emails", label: "Broker Emails", allowed: (t) => t.some((c) => c.startsWith("broker_emails.")),
@@ -941,10 +947,18 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     // PAGE_TICKS does (spec 4.2.1: any action tick opens the pages that action needs). A need may
     // be a list: any one of its ticks is enough. Availability (piece 3) opens with View or Build; its
     // Build and Load buttons lead to the build's and the load's pages, so they have no item of their own.
+    // Piece 4 (approving): Finance checks opens with View or Finance check, Finalise with View or
+    // Approve, between Decisions and Runs as on the laptop, each with the laptop's description
+    // (config/navigation.py DESCRIPTIONS) as its title. The Finance file and the commission workbook are
+    // buttons on Lines (Finance file tick), so they have no item.
     { id: "commission", label: "Commission Engine", allowed: (t) => t.some((c) => c.startsWith("commission.")),
       items: [{ id: "lines", label: "Lines", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },
               { id: "exceptions", label: "Exceptions", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },
               { id: "decisions", label: "Decisions", group: "Monthly run", need: CE_VIEW },
+              { id: "finance", label: "Finance checks", group: "Monthly run", need: [CE_VIEW, CE_FINANCE_CHECK],
+                desc: "Each line's commission recomputed from the source data and set against the run, worst difference first, for Finance to agree or query." },
+              { id: "finalise", label: "Finalise", group: "Monthly run", need: [CE_VIEW, CE_APPROVE],
+                desc: "Shows whether the run can be approved, what is blocking it and where each item is fixed, and approves it when nothing is." },
               { id: "runs", label: "Runs", group: "Monthly run", need: CE_VIEW },
               { id: "availability", label: "Availability", group: "Monthly run", need: [CE_VIEW, CE_BUILD] }],
       render: renderCommission },
@@ -1070,7 +1084,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     let group = null;
     for (const x of items) {
       if (x.group && x.group !== group) { group = x.group; menu.append(el("div", { class: "menu-group", text: group })); }
-      const b = el("button", { type: "button", class: "menu-item", "data-item": x.id, "aria-current": x.id === it.id ? "page" : null, text: x.label });
+      const b = el("button", { type: "button", class: "menu-item", "data-item": x.id, "aria-current": x.id === it.id ? "page" : null, title: x.desc || null, text: x.label });
       b.addEventListener("click", () => showTool(t.id, x.id, "menu"));
       menu.append(b);
     }
@@ -4374,7 +4388,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   function renderCommission(item, g) {
     if (item) { CE.show(item, g); return; }
     $("main").append(el("h1", {}, "Commission ", el("em", { text: "Engine" })),
-      el("p", { class: "stand", text: "To see the commission runs, lines, exceptions and decisions, ask Phil Brook to add View in DNA Admin. Decide opens Lines and Exceptions; Build opens Availability." }));
+      el("p", { class: "stand", text: "To see the commission runs, lines, exceptions and decisions, ask Phil Brook to add View in DNA Admin. Decide opens Lines and Exceptions; Build opens Availability; Finance check opens Finance checks; Approve opens Finalise." }));
   }
 
 {{COMMISSION_JS}}

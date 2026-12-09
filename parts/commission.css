@@ -194,6 +194,28 @@
 #ce .ce-rebuild form { margin: 0; }
 #ce .ce-build-job .ce-note, #ce .ce-load-job .ce-note { margin-top: 14px; }
 
+/* Approving (piece 4): Lines' two downloads, the Finance checks grid (each line's inputs on a muted row
+   under it; a line changed since it was checked carries the words, with a magenta rule), the line's
+   check form, and Finalise's gates (each says Passes or Refuses in words; a gate that refuses has a
+   magenta rule) with their fix lists. No status colour: the state is carried by the words. */
+#ce .ce-files { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; max-width: 880px; }
+#ce .ce-files-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+#ce .ce-files-acts button { padding: 6px 14px; }
+#ce .ce-files .ce-note b { color: var(--ink); }
+#ce .ce-finance-coverage { margin: 14px 0; max-width: 880px; }
+#ce .ce-finance-inputs td { font-size: 12px; line-height: 18px; color: var(--muted); padding-top: 0; }
+#ce tr.ce-stale td:first-child { box-shadow: inset 3px 0 0 var(--brand-magenta); }
+#ce .ce-check { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 14px; max-width: 880px; }
+#ce .ce-check form { margin: 0; }
+#ce .ce-gate { margin: 0 0 12px; padding: 10px 14px; max-width: 880px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); overflow-wrap: anywhere; }
+#ce .ce-gate-fails { border-left: 3px solid var(--brand-magenta); background: var(--surface-raised); }
+#ce .ce-gate h3 { margin: 4px 0 8px; }
+#ce .ce-gate p { margin: 4px 0; font-size: 14px; line-height: 22px; }
+#ce .ce-fixes { margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; }
+#ce .ce-fixes-title { margin: 0; }
+#ce .ce-fix { margin: 0; padding-left: 14px; font-size: 14px; line-height: 22px; }
+#ce .ce-fix-note { color: var(--muted); }
+
 /* The filter box goes above the list where the two would be cramped side by side. */
 @media (max-width: 1000px) {
   #ce .ce-layout { flex-direction: column; align-items: stretch; gap: 22px; }

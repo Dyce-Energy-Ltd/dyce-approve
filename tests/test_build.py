@@ -28,6 +28,8 @@ DPF_FILES = (ROOT / "dpf" / "import.js", ROOT / "dpf" / "import.test.js", ROOT /
              ROOT / "parts" / "dpf.css", ROOT / "tools" / "dpf-preview-check.js")
 # The Commission Engine tab's own files.
 COMMISSION_FILES = (ROOT / "parts" / "commission.js", ROOT / "parts" / "commission.css",
+                    ROOT / "parts" / "commission-files.js", ROOT / "tests" / "commission_files.test.js",
+                    ROOT / "tests" / "fixtures" / "ce-workbook.json",
                     ROOT / "tools" / "ce-preview-pages.mjs", ROOT / "tools" / "ce-preview-check.js")
 FIXTURE = (
     "<html><body><img src=\"{{LOGO_ORIG}}\"><img src=\"{{LOGO_INV}}\">"
@@ -787,6 +789,26 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertNotIn("Piece 1 of the Commission Engine is read-only", page)
         self.assertIn('{ id: "decisions", label: "Decisions", group: "Monthly run", need: CE_VIEW },', page)
         self.assertIn('{ id: "runs", label: "Runs", group: "Monthly run", need: CE_VIEW },', page)
+        # Piece 4 (approving): Finance checks opens with View or Finance check, Finalise with View or
+        # Approve, as the function's PAGE_TICKS; each between Decisions and Runs, as the laptop's menu,
+        # with the laptop's description (config/navigation.py DESCRIPTIONS) as its title.
+        self.assertIn('const CE_FINANCE_CHECK = "commission.finance_check", CE_APPROVE = "commission.approve", '
+                      'CE_FINANCE_FILE = "commission.finance_file";', page)
+        self.assertIn('{ id: "finance", label: "Finance checks", group: "Monthly run", need: [CE_VIEW, CE_FINANCE_CHECK],\n'
+                      '                desc: "Each line\'s commission recomputed from the source data and set against the run, '
+                      'worst difference first, for Finance to agree or query." },', page)
+        self.assertIn('{ id: "finalise", label: "Finalise", group: "Monthly run", need: [CE_VIEW, CE_APPROVE],\n'
+                      '                desc: "Shows whether the run can be approved, what is blocking it and where each item is '
+                      'fixed, and approves it when nothing is." },', page)
+        order = [page.index('{ id: "%s", label: "%s"' % pair) for pair in (("decisions", "Decisions"),
+                 ("finance", "Finance checks"), ("finalise", "Finalise"), ("runs", "Runs"), ("availability", "Availability"))]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('"aria-current": x.id === it.id ? "page" : null, title: x.desc || null, text: x.label });', page)
+        # The downloads' workbook maker (parts/commission-files.js, window.CeFiles) is inlined after
+        # SheetJS (PR_XLSX), which it is handed, and before the module that uses it.
+        self.assertLess(page.index("const PR_XLSX = {{XLSX_LIB}};"), page.index("{{COMMISSION_FILES_JS}}"))
+        self.assertLess(page.index("{{COMMISSION_FILES_JS}}"), page.index("{{COMMISSION_JS}}"))
+        self.assertIn("Finance check opens Finance checks; Approve opens Finalise.", page)
         # Piece 3 (building): Availability opens with View or Build, as the function's PAGE_TICKS does;
         # Build and Load are its buttons, and their job pages are reached from it (no menu item).
         self.assertIn('{ id: "availability", label: "Availability", group: "Monthly run", need: [CE_VIEW, CE_BUILD] }],', page)
@@ -807,10 +829,28 @@ class CommittedPagesTests(unittest.TestCase):
         # DNA Viewer's pagePath is not widened. /uplift is a form action only, never a page.
         self.assertIn('const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision",'
                       ' "/decide", "/set-broker", "/choose-broker", "/resolve",'
-                      ' "/availability", "/availability-month", "/build-job", "/load-job"]);', js)
-        # A form that posts is an act call, its action named by the form's path.
+                      ' "/availability", "/availability-month", "/build-job", "/load-job",'
+                      ' "/finance", "/finance-check", "/finalise"]);', js)
+        # A form that posts is an act call, its action named by the form's path. Piece 4: the line
+        # check form posts to /finance-check, Re-check now to /check-billing, the approve to /finalise.
         self.assertIn('const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker",'
-                      ' "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load" };', js)
+                      ' "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load",'
+                      ' "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise" };', js)
+        self.assertIn('"/finance": "finance", "/finance-check": "finance", "/finalise": "finalise"', js)
+        self.assertIn('finance: "/finance", finalise: "/finalise"', js)
+        # Piece 4's downloads: the file op through the one fetch, the answer made into bytes by
+        # CeFiles with the hub's SheetJS, saved through a Blob link as Pricing saves its files (no
+        # window.open), and drawn on Lines for the Finance file tick with the laptop's note.
+        self.assertIn('call("file", { kind, run })', js)
+        self.assertIn("CeFiles.fileFor(PR_XLSX, kind, r.file)", js)
+        self.assertIn("URL.createObjectURL(new Blob([f.bytes], { type: f.type }))", js)
+        self.assertIn('el("a", { href: url, download: f.name })', js)
+        self.assertIn("setTimeout(() => URL.revokeObjectURL(url), 60000);", js)
+        self.assertIn("ticks().includes(CE_FINANCE_FILE)", js)
+        self.assertIn('"Both exports are of the whole run, not of the filter on screen"', js)
+        self.assertIn(""", and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.""", js)
+        self.assertNotIn("atob(", js)
+        self.assertNotIn("TextDecoder", js)
         # Piece 3: a job page carrying the function's data-poll marker is asked for again, every 3 s for
         # a build and 10 s for a load (the interval is the hub's, not the page's), one call at a time,
         # for at most 15 minutes; leaving the page or signing out stops it.
@@ -845,7 +885,7 @@ class CommittedPagesTests(unittest.TestCase):
         # Controls are held by the DOM while a call is on its way (the sanitiser drops a disabled attribute).
         self.assertIn("c.disabled = true", js)
         # The footer says what is written, and no longer that nothing changes.
-        self.assertIn("Decisions, uplifts, brokers and resolutions you save here are written to dyce-prod straight away.", js)
+        self.assertIn("Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away.", js)
         self.assertNotIn("Nothing on these pages changes", js)
         self.assertIn("body.append(dvSanitise(", js)
         self.assertIn("signal: AbortSignal.timeout(30000)", js)
@@ -881,7 +921,8 @@ class CommittedPagesTests(unittest.TestCase):
         paths = set(re.findall(r'"path":"(/[a-z-]+)"', block))
         self.assertTrue({"/runs", "/lines", "/exceptions", "/decisions", "/run", "/line", "/decision",
                          "/decide", "/set-broker", "/choose-broker", "/resolve",
-                         "/availability", "/availability-month", "/build-job", "/load-job"} <= paths, paths)
+                         "/availability", "/availability-month", "/build-job", "/load-job",
+                         "/finance", "/finance-check", "/finalise"} <= paths, paths)
         self.assertIn('{ code: "commission.view", tool: "Commission Engine", label: "View" }', stub)
         # Piece 2: the Decide tick, the act op's answers and the function's own sentences.
         self.assertIn('{ code: "commission.decide", tool: "Commission Engine", label: "Decide" }', stub)
@@ -894,6 +935,23 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('cebuild: "bea.example@dyce-energy.co.uk"', stub)
         self.assertIn('"step":', block)
         self.assertIn('var CE_ACTION_TICKS = {', stub)
+        # Piece 4 (approving): the three ticks in the database's sort order (view 50, build 51,
+        # decide 52, finance check 53, approve 54, finance file 55), the approving switch, the file op's
+        # answers, and Fin Example, who holds View and the three.
+        codes = ["commission.view", "commission.build", "commission.decide", "commission.finance_check",
+                 "commission.approve", "commission.finance_file"]
+        at = [stub.index('{ code: "%s", tool: "Commission Engine"' % c) for c in codes]
+        self.assertEqual(at, sorted(at))
+        self.assertIn('{ code: "commission.finance_check", tool: "Commission Engine", label: "Finance check" }', stub)
+        self.assertIn('{ code: "commission.approve", tool: "Commission Engine", label: "Approve" }', stub)
+        self.assertIn('{ code: "commission.finance_file", tool: "Commission Engine", label: "Finance file" }', stub)
+        self.assertIn('ceapprove: "fin.example@dyce-energy.co.uk"', stub)
+        self.assertIn('"/line": [CE_VIEW, CE_DECIDE]', stub)
+        self.assertIn('"/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE]', stub)
+        self.assertIn('finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE', stub)
+        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET };", stub)
+        self.assertIn('var CE_NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";', stub)
+        self.assertIn("  var CE_FILES = {", block)
 
     def test_commission_preview_in_a_browser(self):
         # The preview hub, signed in through the stub, driven by tools/ce-preview-check.js in a
@@ -926,7 +984,10 @@ class CommittedPagesTests(unittest.TestCase):
         # ?as=ceview: View only, so no decide control is drawn and nothing is sent. ?as=cedecide:
         # Decide only, so the menu is Lines and Exceptions, and Lines opens with its controls.
         # ?as=cebuild: Build only, so the menu is Availability, with its Build and Load buttons.
-        for query in ("as=admin", "as=viewer", "as=ceview", "as=cedecide", "as=cebuild"):
+        # ?as=ceapprove: View with Finance check, Approve and Finance file, approving signed off;
+        # with notyet=1 approving is not signed off, so each approving page, act and download refuses.
+        for query in ("as=admin", "as=viewer", "as=ceview", "as=cedecide", "as=cebuild", "as=ceapprove",
+                      "as=ceapprove&notyet=1"):
             with self.subTest(query=query):
                 r = subprocess.run(
                     [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
