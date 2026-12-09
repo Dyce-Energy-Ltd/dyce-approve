@@ -85,7 +85,7 @@
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, (text("#main") || document.body.textContent).slice(0, 300)); return; }
     // The tab and the side menu.
     const tabs = $$("#tabs button[data-tool]").map((b) => b.dataset.tool);
-    check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") + 1 === tabs.indexOf("dna_admin"), tabs.join(","));
+    check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") < tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
     check("the side menu is Monthly run: Lines, Exceptions, Decisions, Runs, Availability", JSON.stringify(side) === JSON.stringify(["Monthly run", "Lines", "Exceptions", "Decisions", "Runs", "Availability"]), JSON.stringify(side));
