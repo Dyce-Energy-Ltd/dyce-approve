@@ -14,7 +14,8 @@
 // (Eli Example, DPF figures View and Enter), ?as=dpfsign (Carl Example, all three DPF figures
 // ticks, as Carl Fisher signs months off), ?as=cebuild (Bea Example, Commission Engine Build only, with
 // building counted as signed off), ?as=ceapprove (Fin Example, Commission Engine View, Finance check,
-// Approve and Finance file, with approving counted as signed off; add &notyet=1 for approving not yet
+// Approve and Finance file, with approving counted as signed off; ?as=cenotpaid is Nia Example, Commission Engine View and Not paid,
+// with Not paid counted as signed off; add &notyet=1 for approving not yet
 // signed off, so the function refuses each approving page, act and download with its not-yet sentence), ?as=jfview (Jem Example, Billing Readiness View only), ?as=none (an address with no access: "start" answers as for anyone,
 // "finish" refuses). Admin Example is the Dashboard Pool's
 // decider, as Phil Brook is in the database.
@@ -114,6 +115,7 @@
     cedecide: "dee.example@dyce-energy.co.uk",
     cebuild: "bea.example@dyce-energy.co.uk",
     ceapprove: "fin.example@dyce-energy.co.uk",
+    cenotpaid: "nia.example@dyce-energy.co.uk",
     dpfview: "vera.example@dyce-energy.co.uk",
     dpfenter: "eli.example@dyce-energy.co.uk",
     dpfsign: "carl.example@dyce-energy.co.uk",
@@ -145,6 +147,7 @@
     { code: "commission.finance_check", tool: "Commission Engine", label: "Finance check" },
     { code: "commission.approve", tool: "Commission Engine", label: "Approve" },
     { code: "commission.finance_file", tool: "Commission Engine", label: "Finance file" },
+    { code: "commission.not_paid", tool: "Commission Engine", label: "Not paid" },
     { code: "dpf.view", tool: "DPF figures", label: "View" },
     { code: "dpf.enter", tool: "DPF figures", label: "Enter and upload" },
     { code: "dpf.sign_off", tool: "DPF figures", label: "Sign off" },
@@ -206,6 +209,10 @@
   // guard keeps the other two Phil's, so a colleague can hold Approve alone.
   if (as === "ceapprove") {
     people.push({ email: PERSONA.ceapprove, display_name: "Fin Example", active: true, grants: ["commission.view", "commission.finance_check", "commission.approve", "commission.finance_file"], added_at: "2026-12-09T10:35:00+00:00", added_by: ADMIN });
+  }
+  // The Not paid person (View and Not paid) is listed only in their own preview.
+  if (as === "cenotpaid") {
+    people.push({ email: PERSONA.cenotpaid, display_name: "Nia Example", active: true, grants: ["commission.view", "commission.not_paid"], added_at: "2026-12-09T11:05:00+00:00", added_by: ADMIN });
   }
   // The DPF figures people are listed only in their own preview.
   var DPF_PEOPLE = {
@@ -1469,28 +1476,34 @@
   // The ticks each page opens with (core.ts PAGE_TICKS): any one is enough.
   var CE_VIEW = "commission.view", CE_DECIDE = "commission.decide", CE_BUILD = "commission.build";
   var CE_FINANCE_CHECK = "commission.finance_check", CE_APPROVE = "commission.approve", CE_FINANCE_FILE = "commission.finance_file";
+  var CE_NOT_PAID = "commission.not_paid";
   var CE_PAGE_TICKS = {
     "/runs": [CE_VIEW], "/run": [CE_VIEW], "/lines": [CE_VIEW, CE_DECIDE], "/line": [CE_VIEW, CE_DECIDE],
     "/exceptions": [CE_VIEW, CE_DECIDE], "/decisions": [CE_VIEW], "/decision": [CE_VIEW],
     "/decide": [CE_DECIDE], "/set-broker": [CE_DECIDE], "/choose-broker": [CE_DECIDE], "/resolve": [CE_DECIDE],
     "/availability": [CE_VIEW, CE_BUILD], "/availability-month": [CE_VIEW, CE_BUILD], "/build-job": [CE_BUILD], "/load-job": [CE_BUILD],
-    "/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE]
+    "/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE],
+    "/not-paid": [CE_VIEW, CE_NOT_PAID], "/not-paid-record": [CE_NOT_PAID]
   };
-  var CE_ACTIONS = ["decide", "enter_uplift", "set_broker", "choose_broker", "resolve", "build", "load", "finance_check", "check_billing", "finalise"];
+  var CE_ACTIONS = ["decide", "enter_uplift", "set_broker", "choose_broker", "resolve", "build", "load", "finance_check", "check_billing", "finalise", "not_paid", "not_paid_withdraw"];
   // The tick each action needs (core.ts ACTION_TICKS).
   var CE_ACTION_TICKS = {
     decide: CE_DECIDE, enter_uplift: CE_DECIDE, set_broker: CE_DECIDE, choose_broker: CE_DECIDE, resolve: CE_DECIDE,
     build: CE_BUILD, load: CE_BUILD,
-    finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE
+    finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE,
+    not_paid: CE_NOT_PAID, not_paid_withdraw: CE_NOT_PAID
   };
   // The approving piece's pages and actions (core.ts PAGE_PIECE, ACTION_PIECE) and its sign-off switch
-  // (hub.setting.commission_approving_signed_off). Viewing, deciding and building count as signed off in
+  // (hub.setting.commission_approving_signed_off); Not paid is the same with hub.setting.commission_not_paid_signed_off. Viewing, deciding and building count as signed off in
   // the preview; approving too, unless ?notyet=1. Admin Example passes as Phil Brook does before sign-off.
   var CE_APPROVING = { "/finance": true, "/finance-check": true, "/finalise": true, finance_check: true, check_billing: true, finalise: true };
   var CE_NOTYET = new URLSearchParams(location.search).get("notyet") === "1";
-  var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET };
+  var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true };
   var CE_NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
-  var ceNotYet = function (me, approving) { return approving && me !== ADMIN && !ceSignedOff.approving; };
+  var CE_NOT_PAID_PIECE = { "/not-paid": true, "/not-paid-record": true, not_paid: true, not_paid_withdraw: true };
+  var ceNotYet = function (me, approving, key) {
+    return (approving && me !== ADMIN && !ceSignedOff.approving) || (CE_NOT_PAID_PIECE[key] === true && me !== ADMIN && !ceSignedOff.not_paid);
+  };
   // BEGIN COMMISSION ENGINE PAGES: made by tools/ce-preview-pages.mjs from dyce-spine's commission-engine function. Do not edit by hand.
   var CE_PAGES = [
     {"requests":[{"path":"/runs","query":{}}],"status":200,"title":"Runs","html":"<section class=\"ce-page\"><h2>Runs<\/h2><p class=\"ce-lede\">Every commission run by month and revision, with its status, when it was built and who approved it.<\/p><p class=\"ce-warning\" role=\"alert\">The Mar26 run records its usage month as &#x27;February 2026&#x27;, but a run&#x27;s usage month is the run month itself, so it should be &#x27;March 2026&#x27;. Nothing that prints the usage month, a self-bill invoice, an ad-hoc top-up or clawback or a Finance file, is issued for this run until commission.run.consumption_month is corrected.<\/p><form action=\"/runs\" method=\"get\" class=\"ce-filters\"><select name=\"status\" aria-label=\"Status\"><option value=\"\" selected>All<\/option><option value=\"draft\">Draft<\/option><option value=\"in_review\">In review<\/option><option value=\"approved\">Approved<\/option><option value=\"invoiced\">Invoiced<\/option><option value=\"sent\">Sent<\/option><\/select><input type=\"search\" name=\"q\" value=\"\" aria-label=\"Month token\"><button type=\"submit\">Search<\/button><\/form><p class=\"ce-count\">5 runs<\/p><table class=\"ce-table\"><thead><tr><th>Month token<\/th><th>Revision<\/th><th>Status<\/th><th>Usage month<\/th><th>Id625 source month<\/th><th>Built at<\/th><th>Built by<\/th><th>Approved by<\/th><th>Approved at<\/th><\/tr><\/thead><tbody><tr><td><a href=\"/run?id=11111111-1111-4111-8111-111111111111\">June26<\/a><\/td><td>2<\/td><td>Draft<\/td><td>June 2026<\/td><td>15/06/2026<\/td><td>02/07/2026 10:30<\/td><td>builder<\/td><td>-<\/td><td>-<\/td><\/tr><tr><td><a href=\"/run?id=11111111-1111-4111-8111-111111111110\">June26<\/a><\/td><td>1<\/td><td>In review<\/td><td>June 2026<\/td><td>15/06/2026<\/td><td>01/07/2026 17:05<\/td><td>builder<\/td><td>-<\/td><td>-<\/td><\/tr><tr><td><a href=\"/run?id=22222222-2222-4222-8222-222222222222\">May26<\/a><\/td><td>1<\/td><td>Approved<\/td><td>May 2026<\/td><td>15/05/2026<\/td><td>02/06/2026 11:00<\/td><td>builder<\/td><td><span title=\"ana@example.test\">ana<\/span><\/td><td>05/06/2026 15:10<\/td><\/tr><tr><td><a href=\"/run?id=33333333-3333-4333-8333-333333333333\">Apr26<\/a><\/td><td>1<\/td><td>Sent<\/td><td>April 2026<\/td><td>15/04/2026<\/td><td>01/05/2026 10:15<\/td><td>builder<\/td><td><span title=\"ana@example.test\">ana<\/span><\/td><td>06/05/2026 12:00<\/td><\/tr><tr><td><a href=\"/run?id=44444444-4444-4444-8444-444444444444\">Mar26<\/a><\/td><td>1<\/td><td>Invoiced<\/td><td><div>February 2026<\/div><div><span title=\"The Mar26 run records its usage month as &#x27;February 2026&#x27;, but a run&#x27;s usage month is the run month itself, so it should be &#x27;March 2026&#x27;. Nothing that prints the usage month, a self-bill invoice, an ad-hoc top-up or clawback or a Finance file, is issued for this run until commission.run.consumption_month is corrected.\"><span class=\"ce-badge ce-badge--critical\">Should be March 2026<\/span><\/span><span class=\"ce-visually-hidden\"> The Mar26 run records its usage month as &#x27;February 2026&#x27;, but a run&#x27;s usage month is the run month itself, so it should be &#x27;March 2026&#x27;. Nothing that prints the usage month, a self-bill invoice, an ad-hoc top-up or clawback or a Finance file, is issued for this run until commission.run.consumption_month is corrected.<\/span><\/div><\/td><td>16/03/2026<\/td><td>01/04/2026 10:00<\/td><td>builder<\/td><td><span title=\"pat@example.test\">pat<\/span><\/td><td>03/04/2026 16:30<\/td><\/tr><\/tbody><\/table><\/section>"},
@@ -1672,7 +1685,7 @@
   function ceAct(me, body) {
     if (CE_ACTIONS.indexOf(body.action) < 0) return [400, { ok: false, error: CE_INVALID }];
     if (!has(me, CE_ACTION_TICKS[body.action])) return [403, { ok: false, error: CE_REFUSAL }];
-    if (ceNotYet(me, CE_APPROVING[body.action] === true)) return [403, { ok: false, error: CE_NOT_YET }];
+    if (ceNotYet(me, CE_APPROVING[body.action] === true, body.action)) return [403, { ok: false, error: CE_NOT_YET }];
     var f = body.fields;
     if (!ceLists(f)) return [400, { ok: false, error: CE_INVALID }];
     var refuse = function (sentence) { return [409, { ok: false, error: sentence }]; };
@@ -1743,7 +1756,7 @@
     if (body.op === "file") return ceFile(me, body);
     // The gate before the router: an unknown path is the refusal, as a missing tick is.
     if (!Object.prototype.hasOwnProperty.call(CE_PAGE_TICKS, body.path) || !CE_PAGE_TICKS[body.path].some(function (t) { return has(me, t); })) return [403, { ok: false, error: CE_REFUSAL }];
-    if (ceNotYet(me, CE_APPROVING[body.path] === true)) return [403, { ok: false, error: CE_NOT_YET }];
+    if (ceNotYet(me, CE_APPROVING[body.path] === true, body.path)) return [403, { ok: false, error: CE_NOT_YET }];
     var q = body.query === undefined ? {} : body.query;
     if (!ceLists(q)) return [400, { ok: false, error: CE_INVALID }];
     var key = ceKey(body.path, q);

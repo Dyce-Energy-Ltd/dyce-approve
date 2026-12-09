@@ -65,7 +65,7 @@
   const FILE_NOTE = "Both exports are of the whole run, not of the filter on screen, and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
   const FINANCE_DESC = "Each line's commission recomputed from the source data and set against the run, worst difference first, for Finance to agree or query.";
   const FINALISE_DESC = "Shows whether the run can be approved, what is blocking it and where each item is fixed, and approves it when nothing is.";
-  const MENU_ALL = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Runs", "Availability"];
+  const MENU_ALL = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Not paid", "Runs", "Availability"];
   const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
   const HOSTILE = "<img src=x onerror=alert(1)>";
   const CRUMB = "Commission Engine / Monthly run / ";
@@ -112,7 +112,7 @@
     check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") < tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Runs, Availability", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
     check("Finance checks and Finalise carry the laptop's descriptions", menu("finance") && menu("finance").title === FINANCE_DESC && menu("finalise").title === FINALISE_DESC && !menu("lines").hasAttribute("title"));
     check("Runs is marked", current() && current().item === "runs");
     check("the heading is the tool's", text("#ce > h1") === "Commission Engine");
@@ -755,6 +755,14 @@
   }
 
   // View, Finance check, Approve and Finance file. With notyet=1, approving is not signed off.
+  // Piece 5 (Not paid), as Nia Example (View and Not paid): the whole Monthly run, Not paid after Finalise,
+  // with its description as its title.
+  async function cenotpaid() {
+    if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
+    const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
+    check("the side menu is the whole Monthly run, Not paid after Finalise", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("Not paid carries its description as its title", !!menu("not_paid") && menu("not_paid").title === "Decisions not to pay a broker or lines on an approved run, and why.", menu("not_paid") && menu("not_paid").title);
+  }
   async function ceapprove() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
@@ -850,5 +858,5 @@
     check("signing out stops the asks", jobCalls("/build-job", "42").length >= 2 && pageCalls().length === after && !$("#ce"), after + " then " + pageCalls().length);
   }
 
-  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
+  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
 })();
