@@ -15,7 +15,7 @@
 // ticks, as Carl Fisher signs months off), ?as=cebuild (Bea Example, Commission Engine Build only, with
 // building counted as signed off), ?as=ceapprove (Fin Example, Commission Engine View, Finance check,
 // Approve and Finance file, with approving counted as signed off; add &notyet=1 for approving not yet
-// signed off, so the function refuses each approving page, act and download with its not-yet sentence), ?as=none (an address with no access: "start" answers as for anyone,
+// signed off, so the function refuses each approving page, act and download with its not-yet sentence), ?as=jfview (Jem Example, Billing Readiness View only), ?as=none (an address with no access: "start" answers as for anyone,
 // "finish" refuses). Admin Example is the Dashboard Pool's
 // decider, as Phil Brook is in the database.
 // Any 8-digit code signs in, except 00000000, which gets the wrong-code sentence.
@@ -55,6 +55,12 @@
 // Gas has no band sets and no bundles, as in dyce-prod on 19/11/2026, and Gamma Example's gas file
 // of 06/11/2026 is ready to price: Price on it shows the gas ladder with no band sets, for New band
 // set, Save (which changes no price) and Apply.
+// Billing Readiness' answers (jf_meters, jf_guide) are invented demo rows and a short placeholder
+// explainer, made in the section "Billing Readiness" below: every MPXN is a made-up number starting
+// 99 (no distributor has that id), every business is "Demo Site N" and every meter number DEMO. No
+// real meter, business or explainer text is here. ?jfguide=none answers {"html": null}, as before the
+// explainer is loaded; ?jfguide=hostile adds markup the page must drop (a script, an event attribute,
+// a javascript: link, an image, a style element, ids the hub uses); ?jfempty=1 answers no rows.
 // The Commission Engine's answers (the commission-engine function's page op) are its pages as its
 // own views draw them over invented values, copied in by tools/ce-preview-pages.mjs; they are
 // gated as its core.ts gates them (one of its page paths and a tick that opens it, else the
@@ -111,6 +117,7 @@
     dpfview: "vera.example@dyce-energy.co.uk",
     dpfenter: "eli.example@dyce-energy.co.uk",
     dpfsign: "carl.example@dyce-energy.co.uk",
+    jfview: "jem.example@dyce-energy.co.uk",
     demo: "demo.example@dyce-energy.co.uk",
     none: null
   };
@@ -141,6 +148,7 @@
     { code: "dpf.view", tool: "DPF figures", label: "View" },
     { code: "dpf.enter", tool: "DPF figures", label: "Enter and upload" },
     { code: "dpf.sign_off", tool: "DPF figures", label: "Sign off" },
+    { code: "jellyfish_meters.view", tool: "Billing Readiness", label: "View" },
     { code: "dna_admin.admin", tool: "DNA Admin", label: "DNA Admin" }
   ];
   var people = [
@@ -207,6 +215,10 @@
   };
   if (DPF_PEOPLE[as]) {
     people.push({ email: PERSONA[as], display_name: DPF_PEOPLE[as].name, active: true, grants: DPF_PEOPLE[as].grants, added_at: "2026-11-26T10:30:00+00:00", added_by: ADMIN });
+  }
+  // The View-only Billing Readiness person is listed only in their own preview.
+  if (as === "jfview") {
+    people.push({ email: PERSONA.jfview, display_name: "Jem Example", active: true, grants: ["jellyfish_meters.view"], added_at: "2026-12-09T10:30:00+00:00", added_by: ADMIN });
   }
   var changes = people.map(function (p) {
     return { at: p.added_at, by: p.added_by, for: p.email, what: p.email === ADMIN ? "Added as Admin Example, with every tick" : "Added as " + p.display_name };
@@ -820,6 +832,90 @@
     refuse("Unknown action.");
   }
 
+  // ---------- Billing Readiness: jf_meters and jf_guide, gated by jellyfish_meters.view as
+  // comms.web_call gates them.
+  // BEGIN JF DEMO: invented rows and a placeholder explainer only. tests/test_build.py checks that this
+  // block holds no 13-digit number and that every business is a Demo Site.
+  var JF_NO_ACCESS = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
+  var JF_QUERY = new URLSearchParams(location.search);
+  // [category, how many]: 28 meters across the five types.
+  var JF_MIX = [["Traditional", 9], ["Advanced", 5], ["Smart", 6], ["Gas", 5], ["Unknown", 3]];
+  var JF_ELEC = ["f_d0217", "f_d0260", "f_d0311", "f_d0149", "f_d0150", "f_d0268", "f_d0086", "f_d0010", "f_d0019"];
+  var JF_GAS = ["f_tmc_u06", "f_asn", "f_brr"];
+  function jfPad(n, w) { var s = String(n); while (s.length < w) s = "0" + s; return s; }
+  // Yes or No by a fixed pattern, so the preview looks the same every time.
+  function jfYes(i, k) { return ((i * 7 + k * 3) % 5) < 3 ? "Yes" : "No"; }
+  function jfRows() {
+    var rows = [], i = 0;
+    JF_MIX.forEach(function (m) {
+      for (var j = 0; j < m[1]; j++) {
+        i++;
+        var cat = m[0], gas = cat === "Gas", r = {};
+        r.mpxn = gas ? "99" + jfPad(i, 8) : "99" + jfPad(0, 9) + jfPad(i, 2);
+        r.fuel = gas ? "Gas" : "Electricity";
+        r.business_name = "Demo Site " + i;
+        r.meter_number = i % 4 === 0 ? "DEMO" + jfPad(i, 3) + "A, DEMO" + jfPad(i, 3) + "B" : "DEMO" + jfPad(i, 3);
+        r.contract_start_date = "2026-" + jfPad(1 + (i % 11), 2) + "-01";
+        r.contract_end_date = i === 5 ? null : (2027 + (i % 2)) + "-" + jfPad(1 + (i % 11), 2) + "-01";
+        r.meter_category = cat;
+        JF_ELEC.forEach(function (c, k) { r[c] = gas ? "N/A" : jfYes(i, k); });
+        JF_GAS.forEach(function (c, k) { r[c] = gas ? jfYes(i, k) : "N/A"; });
+        if (cat === "Traditional") { r.f_d0268 = "N/A"; if (i === 3) r.f_d0149 = "N/A"; }
+        if (cat !== "Traditional") r.f_d0149 = "N/A";
+        if (cat === "Advanced") r.f_d0150 = "N/A";
+        if (cat === "Unknown") { r.f_d0150 = "No"; r.f_d0268 = "No"; }
+        var smartMtd = ["D0150", "D0268", "D0150 and D0268", "Not received"][j % 4];
+        r.mtd = cat === "Traditional" ? (r.f_d0150 === "Yes" ? "D0150" : "Not received")
+          : cat === "Advanced" ? (r.f_d0268 === "Yes" ? "D0268" : "Not received")
+          : cat === "Smart" ? smartMtd : gas ? (r.f_tmc_u06 === "Yes" ? "TMC" : "Not received") : "Not received";
+        var need = cat === "Traditional" ? [["D0217", r.f_d0217], ["D0150", r.f_d0150]]
+          : cat === "Advanced" ? [["D0217", r.f_d0217], ["D0268", r.f_d0268]]
+          : cat === "Smart" ? [["D0217", r.f_d0217], ["MTD", r.mtd !== "Not received" ? "Yes" : "No"]]
+          : gas ? [["TMC with U06", r.f_tmc_u06]] : [["D0217", r.f_d0217], ["D0150 or D0268", "No"]];
+        var missing = need.filter(function (x) { return x[1] !== "Yes"; }).map(function (x) { return x[0]; });
+        r.billable = missing.length ? "No" : "Yes";
+        r.needed_to_bill = need.map(function (x) { return x[0]; }).join(", ");
+        r.missing = missing.length ? missing.join(", ") : null;
+        r.meter_type = "Demo";
+        r.mhhs_state = "Demo";
+        r.ssc = gas ? null : jfPad(i, 4);
+        r.d0086_received = gas ? "N/A" : r.f_d0086;
+        rows.push(r);
+      }
+    });
+    return rows;
+  }
+  var JF_GUIDE = '<div class="jg"><h1>Demo <em>explainer</em></h1>'
+    + '<p class="stand">Placeholder text for the preview. The real explainer is read from the database after sign-in.</p>'
+    + '<nav class="nav" aria-label="Demo flows"><a href="#g-demo-a" data-go="g-demo-a">Demo flow one</a><a href="#g-demo-b" data-go="g-demo-b">Demo flow two</a></nav>'
+    + '<div class="search"><input type="search" id="g-q" placeholder="Search the demo flows" autocomplete="off">'
+    + '<button type="button" id="g-openall"><span class="jg-o">Open all</span><span class="jg-c" hidden>Close all</span></button>'
+    + '<span class="count" id="g-cnt" aria-live="polite"></span></div>'
+    + '<div class="cards">'
+    + '<details class="card" id="g-demo-a"><summary><span class="code">DEMO1</span><span class="nm">Demo flow one<small>A placeholder card</small></span>'
+    + '<span class="fs"><b>2</b>demo files</span></summary><div class="body"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead>'
+    + '<tbody><tr><td class="cn">Alpha</td><td>Placeholder row</td></tr><tr><td class="cn">Beta</td><td>Another placeholder row</td></tr></tbody></table></div></details>'
+    + '<details class="card" id="g-demo-b"><summary><span class="code">DEMO2</span><span class="nm">Demo flow two<small>Another placeholder card</small></span>'
+    + '<span class="fs"><b>1</b>demo file</span></summary><div class="body"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead>'
+    + '<tbody><tr><td class="cn">Gamma</td><td>Placeholder row</td></tr></tbody></table></div></details>'
+    + '</div></div>';
+  // Markup the page must drop: run with ?jfguide=hostile.
+  var JF_HOSTILE = '<img src="x" onerror="window.__jfPwned=1"><script>window.__jfPwned=1<\/script>'
+    + '<style>body{display:none}</style><iframe src="https://example.test/"></iframe>'
+    + '<p id="main" class="stand" style="background:url(https://example.test/x)" onclick="window.__jfPwned=1">Demo hostile paragraph</p>'
+    + '<a id="tabs" href="javascript:window.__jfPwned=1">Demo hostile link</a><a href="https://example.test/">Demo outside link</a>';
+  // END JF DEMO
+  function jfAction(me, action) {
+    if (!has(me, "jellyfish_meters.view")) refuse(JF_NO_ACCESS);
+    if (action === "jf_meters") return { rows: JF_QUERY.get("jfempty") === "1" ? [] : jfRows(), read_at: new Date().toISOString() };
+    if (action === "jf_guide") {
+      var g = JF_QUERY.get("jfguide");
+      if (g === "none") return { html: null };
+      return { html: g === "hostile" ? JF_GUIDE.replace("</h1>", "</h1>" + JF_HOSTILE) : JF_GUIDE, loaded_at: "2026-12-09T09:30:00+00:00" };
+    }
+    refuse("Unknown action.");
+  }
+
   function answer(body) {
     var op = body && body.op;
     if (op === "start") return [200, { ok: true }];
@@ -853,6 +949,7 @@
         if (/^admin_/.test(action)) return [200, { ok: true, result: adminAction(me, action, args) }];
         if (/^pool_/.test(action)) return [200, { ok: true, result: poolAction(me, action, args) }];
         if (/^dpf_/.test(action)) return [200, { ok: true, result: dpfAction(me, action, args) }];
+        if (/^jf_/.test(action)) return [200, { ok: true, result: jfAction(me, action) }];
         if (/^renewals_/.test(action) ? !has(me, "broker_emails.renewals") : !has(me, "broker_emails.request")) refuse(NO_ACCESS);
         return [200, { ok: true, result: brokerEmailsAction(me, action, args) }];
       } catch (e) {

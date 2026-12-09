@@ -7,8 +7,9 @@
 // ?as=admin: the open tool's menu shows under its name; clicking the open tool's name folds the
 // menu away and brings it back without changing the page; the glow moves to the tool while folded;
 // clicking another tool's name opens that tool with its menu showing; a move inside a folded tool
-// keeps it folded. ?as=approveonly: Broker Emails has no menu items, so its name has nothing to
-// fold and clicking it changes nothing.
+// keeps it folded; Billing Readiness sits between DPF figures and DNA Admin and opens on Flows
+// received with its two items. ?as=approveonly: Broker Emails has no menu items, so its name has
+// nothing to fold and clicking it changes nothing; there is no Billing Readiness tab.
 (() => {
   const q = new URLSearchParams(location.search);
   const as = q.get("as") || "admin";
@@ -63,6 +64,15 @@
     tool("broker_emails").click();
     await until(() => tool("broker_emails").getAttribute("aria-current") === "true");
     check("moving to another tool opens its menu again", shown() && tool("broker_emails").getAttribute("aria-expanded") === "true");
+
+    const order = [...$("#tabs").querySelectorAll("button[data-tool]")].map((b) => b.dataset.tool);
+    check("Billing Readiness sits between DPF figures and DNA Admin", order.indexOf("dpf") + 1 === order.indexOf("billing_readiness")
+      && order.indexOf("billing_readiness") + 1 === order.indexOf("dna_admin"), order.join());
+    tool("billing_readiness").click();
+    await until(() => tool("billing_readiness") && tool("billing_readiness").getAttribute("aria-current") === "true");
+    const items = [...menu().querySelectorAll("button[data-item]")].map((b) => b.textContent);
+    check("Billing Readiness opens on Flows received with its two items", shown() && tool("billing_readiness").nextElementSibling === menu()
+      && items.join() === "Flows received,Flows explained" && crumb() === "Billing Readiness / Flows received", items.join() + " | " + crumb());
   }
 
   async function approveOnly() {
@@ -73,6 +83,7 @@
     const before = crumb();
     be.click(); await sleep(100);
     check("clicking it changes nothing", !shown() && crumb() === before && tool("broker_emails").getAttribute("aria-current") === "true", crumb());
+    check("no Billing Readiness tab without its tick", !tool("billing_readiness"));
   }
 
   (async () => {

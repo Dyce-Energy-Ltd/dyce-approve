@@ -613,6 +613,12 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
 /* Renewals Exceptions and Brokers: links, the fix box and the brokers table (parts/renewals-check.css). No status colours. */
 {{RENEWALS_CHECK_CSS}}
 
+/* Billing Readiness: Flows received (parts/jf-meters.css), a dashboard, so its lights use the status
+   colours, each with its word; and Flows explained, the explainer's own styles under #jf .jg
+   (parts/jf-guide.css). */
+{{JF_METERS_CSS}}
+{{JF_GUIDE_CSS}}
+
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .rail { position: static; height: auto; overflow: visible; }
@@ -918,6 +924,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   const CE_VIEW = "commission.view", CE_DECIDE = "commission.decide", CE_BUILD = "commission.build";
   const CE_FINANCE_CHECK = "commission.finance_check", CE_APPROVE = "commission.approve", CE_FINANCE_FILE = "commission.finance_file";
   const DPF_VIEW = "dpf.view", DPF_ENTER = "dpf.enter";
+  const JF_VIEW = "jellyfish_meters.view";
   const TOOLS = [
     { id: "broker_emails", label: "Broker Emails", allowed: (t) => t.some((c) => c.startsWith("broker_emails.")),
       items: [{ id: "new", label: "New email", group: "Price emails", need: REQUEST },
@@ -967,6 +974,12 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     { id: "dpf", label: "DPF figures", allowed: (t) => t.includes(DPF_VIEW),
       items: [{ id: "months", label: "Months", need: DPF_VIEW }, { id: "history", label: "History", need: DPF_VIEW }],
       render: renderDpf },
+    // Billing Readiness shows with View (the tick keeps the database's code, jellyfish_meters.view):
+    // Flows received (each Jellyfish meter and the flows it has had) and Flows explained (what each
+    // flow is). Both are read after sign-in; the database checks the tick.
+    { id: "billing_readiness", label: "Billing Readiness", allowed: (t) => t.includes(JF_VIEW),
+      items: [{ id: "received", label: "Flows received", need: JF_VIEW }, { id: "explained", label: "Flows explained", need: JF_VIEW }],
+      render: renderJf },
     { id: "dna_admin", label: "DNA Admin", allowed: (t) => t.includes("dna_admin.admin"),
       items: [{ id: "people", label: "People and access" }, { id: "signins", label: "Who may sign in" },
               { id: "history", label: "Sign-in history" }, { id: "changes", label: "Changes made here" }], render: renderAdmin },
@@ -4396,6 +4409,10 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   function renderDpf(item, g) { DPF.show(item, g); }
 {{DPF_JS}}
 
+  // ---------- Billing Readiness: JF.show(item), parts/jf-meters.js.
+  function renderJf(item, g) { JF.show(item, g); }
+{{JF_METERS_JS}}
+
   // ---------- Dashboard Pool. Reviewers vote Keep, Maybe or Drop (or the quiet Pass) on each
   // candidate board, with audiences on Keep and Maybe and an optional note; Phil Brook decides.
   // The registry and figures (pool_content) and the votes and decisions (pool_state) are read
@@ -5101,7 +5118,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     gen++; token = null; me = null; dropStored(TOKEN_KEY);
     // The side menu lives inside the rail's tool list, so it is emptied and kept, not cleared away.
     const side = $("sidemenu"); side.textContent = ""; side.hidden = true; $("tabs").replaceChildren(side); setCrumb(null);
-    clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset(); DPF.reset();
+    clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset(); DPF.reset(); JF.reset();
     $("app").hidden = true; $("signin").hidden = false; $("who").hidden = true; $("conn").textContent = "";
     $("emailStep").hidden = false; $("codeStep").hidden = true; $("retryStep").hidden = true; $("siCode").value = "";
     setMsg(message || "");

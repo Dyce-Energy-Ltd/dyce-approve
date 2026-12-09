@@ -26,6 +26,9 @@ BROWSERS = [
 # The DPF figures tab's own files.
 DPF_FILES = (ROOT / "dpf" / "import.js", ROOT / "dpf" / "import.test.js", ROOT / "parts" / "dpf.js",
              ROOT / "parts" / "dpf.css", ROOT / "tools" / "dpf-preview-check.js")
+# The Billing Readiness tab's own files (Jellyfish meters and their flows).
+JF_FILES = (ROOT / "parts" / "jf-meters.js", ROOT / "parts" / "jf-meters.css", ROOT / "parts" / "jf-guide.css",
+            ROOT / "tools" / "jf-preview-check.js")
 # The Commission Engine tab's own files.
 COMMISSION_FILES = (ROOT / "parts" / "commission.js", ROOT / "parts" / "commission.css",
                     ROOT / "parts" / "commission-files.js", ROOT / "tests" / "commission_files.test.js",
@@ -276,7 +279,7 @@ class CommittedPagesTests(unittest.TestCase):
 
     def test_no_personal_address_in_the_hub_or_its_stub(self):
         # Made-up people only: the preview stub and the built page name nobody by address.
-        for path in (ROOT / "hub.html", ROOT / "hub.src.html", ROOT / "tools" / "preview-stub.js", *COMMISSION_FILES, *DPF_FILES):
+        for path in (ROOT / "hub.html", ROOT / "hub.src.html", ROOT / "tools" / "preview-stub.js", *COMMISSION_FILES, *DPF_FILES, *JF_FILES):
             self.assertNotIn("philip.brook", path.read_text(encoding="utf-8").lower(), path.name)
 
     def test_hub_csp_is_unchanged(self):
@@ -366,7 +369,7 @@ class CommittedPagesTests(unittest.TestCase):
 
     def test_no_em_dash_in_the_hub_or_its_stub(self):
         for path in (ROOT / "hub.src.html", ROOT / "tools" / "preview-stub.js", ROOT / "tools" / "pool-preview-check.js",
-                     *COMMISSION_FILES, *DPF_FILES):
+                     ROOT / "tools" / "rail-preview-check.js", *COMMISSION_FILES, *DPF_FILES, *JF_FILES):
             self.assertEqual(path.read_text(encoding="utf-8").count(chr(0x2014)), 0, path.name)
 
     def test_pool_preview_in_a_browser(self):
@@ -1110,6 +1113,105 @@ class CommittedPagesTests(unittest.TestCase):
         r = subprocess.run([node, str(ROOT / "tools" / "renewals-check-preview-check.js"), str(tmp / "preview" / "hub.html")],
                            capture_output=True, text=True, encoding="utf-8", timeout=600, env={**os.environ, "DV_BROWSER": browser})
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+
+    def test_billing_readiness_tab_and_its_parts(self):
+        page = (ROOT / "hub.src.html").read_text(encoding="utf-8")
+        # The tab sits after DPF figures and before DNA Admin, for the View tick, whose code the
+        # database keeps as jellyfish_meters.view.
+        i_dpf, i_jf, i_admin = (page.index('{ id: "%s"' % t) for t in ("dpf", "billing_readiness", "dna_admin"))
+        self.assertLess(i_dpf, i_jf)
+        self.assertLess(i_jf, i_admin)
+        self.assertIn('const JF_VIEW = "jellyfish_meters.view";', page)
+        self.assertIn('{ id: "billing_readiness", label: "Billing Readiness", allowed: (t) => t.includes(JF_VIEW),', page)
+        self.assertIn('items: [{ id: "received", label: "Flows received", need: JF_VIEW }, { id: "explained", label: "Flows explained", need: JF_VIEW }],', page)
+        self.assertIn("render: renderJf },", page)
+        self.assertIn("  function renderJf(item, g) { JF.show(item, g); }\n{{JF_METERS_JS}}", page)
+        self.assertLess(page.index("{{DPF_JS}}"), page.index("{{JF_METERS_JS}}"))
+        self.assertLess(page.index("{{JF_METERS_JS}}"), page.index("  // ---------- Dashboard Pool"))
+        for css in ("{{JF_METERS_CSS}}", "{{JF_GUIDE_CSS}}"):
+            self.assertLess(page.index(css), page.index("</style>"))
+        self.assertIn("CE.reset(); DPF.reset(); JF.reset();", page)
+        build = BUILD.read_text(encoding="utf-8")
+        for name, path in (("JF_METERS_JS", "parts/jf-meters.js"), ("JF_METERS_CSS", "parts/jf-meters.css"), ("JF_GUIDE_CSS", "parts/jf-guide.css")):
+            self.assertIn('"%s": "%s",' % (name, path), build)
+        built = (ROOT / "hub.html").read_text(encoding="utf-8")
+        self.assertIn("  const JF = (() => {", built)
+        self.assertIn("#jf .jg details.card{", built)
+        # Every guide rule is scoped to the tool, so none reaches the rest of the hub.
+        guide_css = (ROOT / "parts" / "jf-guide.css").read_text(encoding="utf-8")
+        for rule in re.findall(r"(?m)^([^/@{}\s][^{]*)\{", guide_css):
+            for sel in rule.split(","):
+                self.assertTrue(sel.strip().startswith("#jf .jg") or re.fullmatch(r"(from|to)", sel.strip()), sel)
+
+    def test_billing_readiness_calls_only_its_actions_and_keeps_nothing(self):
+        js = (ROOT / "parts" / "jf-meters.js").read_text(encoding="utf-8")
+        self.assertEqual(sorted(set(re.findall(r'api\("([a-z_]+)"', js))), ["jf_guide", "jf_meters"])
+        self.assertNotIn("fetch(", js)
+        for word in ("localStorage", "sessionStorage", "indexedDB", "putStored", "getStored", "innerHTML", "outerHTML",
+                     "insertAdjacentHTML", "document.write", "eval(", "new Function"):
+            self.assertNotIn(word, js)
+        # The explainer is parsed once into an inert document and copied through the allowlist.
+        self.assertEqual(js.count("new DOMParser()"), 1)
+        self.assertIn("const G_ID = /^g-[A-Za-z0-9_-]+$/;", js)
+        stub = (ROOT / "tools" / "preview-stub.js").read_text(encoding="utf-8")
+        for action in ('"jf_meters"', '"jf_guide"', 'if (/^jf_/.test(action))'):
+            self.assertIn(action, stub)
+        self.assertIn('{ code: "jellyfish_meters.view", tool: "Billing Readiness", label: "View" },', stub)
+        self.assertIn('jfview: "jem.example@dyce-energy.co.uk"', stub)
+        self.assertIn('var JF_NO_ACCESS = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";', stub)
+
+    def test_no_meter_rows_or_explainer_in_the_repo(self):
+        # The meter rows (Red: businesses and MPANs) and the explainer (Amber) are read after sign-in.
+        # The repository is public, so neither is in any file: the stub's rows are made in code from
+        # invented parts, and its explainer is a short placeholder.
+        stub = (ROOT / "tools" / "preview-stub.js").read_text(encoding="utf-8")
+        block = stub[stub.index("  // BEGIN JF DEMO"):stub.index("  // END JF DEMO")]
+        self.assertNotRegex(block, r"(?<![\w.])\d{10,13}(?![\w.])")
+        self.assertIn('r.business_name = "Demo Site " + i;', block)
+        self.assertIn('r.mpxn = gas ? "99" + jfPad(i, 8) : "99" + jfPad(0, 9) + jfPad(i, 2);', block)
+        self.assertLess(len(block), 9000)
+        card = '<details class="' + 'card"'
+        self.assertEqual(block.count(card), 2)
+        for path in (*JF_FILES, ROOT / "hub.src.html", ROOT / "hub.html"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"(?<![\w.])99\d{11}(?![\w.])", path.name)
+            # The browser check names the stub's Demo Sites to test them; the page files name none.
+            if path.name != "jf-preview-check.js":
+                self.assertNotIn("Demo Site", text, path.name)
+        # No file anywhere holds a card of the real explainer (its cards are ids g-D0001 and on) or
+        # more cards than the stub's placeholder.
+        skip = {".git", "preview", "demo", "vendor", "node_modules", "__pycache__"}
+        for path in ROOT.rglob("*"):
+            if not path.is_file() or skip.intersection(path.relative_to(ROOT).parts) or path.suffix not in {".html", ".js", ".mjs", ".css", ".py", ".md", ".json", ".txt"}:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            self.assertNotRegex(text, r'id="g-D\d{4}"', path.name)
+            if path.name != "preview-stub.js":
+                self.assertNotIn(card, text, path.name)
+
+    def test_billing_readiness_preview_in_a_browser(self):
+        # Billing Readiness in the preview hub, driven by tools/jf-preview-check.js, which builds its own
+        # check page from the preview and runs it in a headless Chromium for each run it lists.
+        node = shutil.which("node")
+        browser = next((b for b in BROWSERS if b and Path(b).is_file()), None)
+        if node is None or browser is None:
+            self.skipTest("needs node and a Chromium browser (set DV_BROWSER to one)")
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(ASSETS, tmp / "assets")
+        shutil.copytree(ROOT / "parts", tmp / "parts")
+        shutil.copytree(ROOT / "vendor", tmp / "vendor")
+        shutil.copytree(ROOT / "pricing", tmp / "pricing")
+        shutil.copytree(ROOT / "dpf", tmp / "dpf")
+        shutil.copy(ROOT / "hub.src.html", tmp / "hub.src.html")
+        (tmp / "tools").mkdir()
+        shutil.copy(ROOT / "tools" / "preview-stub.js", tmp / "tools" / "preview-stub.js")
+        r = run_build(tmp, "--preview")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([node, str(ROOT / "tools" / "jf-preview-check.js"), str(tmp / "preview" / "hub.html")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=600, env={**os.environ, "DV_BROWSER": browser})
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+        self.assertIn("passed", r.stdout)
 
     def test_send_html_only_forwards_to_the_hub(self):
         page = (ROOT / "send.html").read_text(encoding="utf-8")

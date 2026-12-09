@@ -1,0 +1,99 @@
+/* Billing Readiness > Flows explained: the explainer's own styles, as Dyce's explainer page has them,
+   scoped to #jf .jg so nothing here reaches the rest of the hub (and the hub's own rules, being
+   less specific, give way inside it). The explainer itself is not in this file: jf_guide answers it
+   after sign-in. The last block fits it into the hub: a card on the page, with the hub's heading size. */
+#jf .jg{color-scheme:light;
+  --brand-magenta:#DE00B9;--brand-navy:#0F2A34;--brand-grey:#D8D9DB;--brand-white:#FFFFFF;
+  --surface:#FFFFFF;--surface-raised:#EDEEEF;--hairline:#D8D9DB;--ink:#0F2A34;--muted:#5B6B72;--magenta-tint:#FBE0F7;
+  --space-1:4px;--space-2:8px;--space-3:14px;--space-4:22px;--space-5:34px;--space-6:56px;
+  --radius-card:14px;--radius-pill:999px;
+  --shadow-card:0 1px 2px rgba(15,42,52,0.06),0 6px 22px rgba(15,42,52,0.07);
+  --font-primary:Montserrat,Calibri,"Segoe UI",system-ui,Arial,sans-serif;}
+#jf .jg *{box-sizing:border-box;min-width:0}
+#jf .jg{margin:0;background:var(--surface);color:var(--ink);font:400 16px/26px var(--font-primary);overflow-x:visible}
+#jf .jg{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px) var(--space-6)}
+#jf .jg .top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-4) 0;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+#jf .jg .top img{height:46px;width:auto;display:block}
+#jf .jg .kicker{font-size:11px;line-height:14px;letter-spacing:.3em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+#jf .jg h1{font-size:clamp(32px,5vw,46px);line-height:1.1;letter-spacing:-.025em;font-weight:800;margin:var(--space-5) 0 var(--space-3);text-wrap:balance}
+#jf .jg h1 em{font-style:normal;color:var(--brand-magenta)}
+#jf .jg .stand{color:var(--muted);max-width:68ch;margin:0 0 var(--space-4)}
+#jf .jg .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space-3) var(--space-4);background:var(--surface-raised);border-radius:var(--radius-card);padding:var(--space-4)}
+#jf .jg .meta b{display:block;font-size:10px;line-height:14px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--muted);margin-bottom:var(--space-1)}
+#jf .jg .meta span{font-size:14px;line-height:22px}
+#jf .jg .raise{background:var(--magenta-tint);border-radius:var(--radius-card);padding:var(--space-4);margin:var(--space-5) 0}
+#jf .jg .raise h2{margin:0 0 var(--space-2);font-size:17px;line-height:23px}
+#jf .jg .raise ol{margin:0;padding-left:1.3em}
+#jf .jg .raise li{margin:var(--space-2) 0}
+#jf .jg h2.sec{font-size:clamp(24px,3.4vw,32px);line-height:1.15;letter-spacing:-.02em;font-weight:800;color:var(--brand-magenta);margin:var(--space-6) 0 var(--space-2)}
+#jf .jg .lede{color:var(--muted);max-width:70ch;margin:0 0 var(--space-4)}
+#jf .jg .nav{display:flex;gap:var(--space-2);overflow-x:auto;padding:var(--space-3) 0;border-bottom:1px solid var(--hairline);position:relative;background:var(--surface);z-index:5}
+@media(min-width:900px){#jf .jg .nav{position:sticky;top:0}}
+#jf .jg .nav a{flex:none;font-size:14px;font-weight:800;color:var(--ink);text-decoration:none;padding:10px 14px;border:1px solid var(--hairline);border-radius:var(--radius-pill)}
+#jf .jg .nav a:hover,#jf .jg .nav a:focus-visible{border-color:var(--brand-navy);outline:none}
+#jf .jg .search{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;margin:var(--space-4) 0}
+#jf .jg .search input{flex:1 1 280px;font:400 16px var(--font-primary);color:var(--ink);padding:12px 16px;min-height:44px;border:1px solid var(--muted);border-radius:var(--radius-pill);background:var(--surface)}
+#jf .jg .search input:focus-visible{outline:2px solid var(--brand-navy);outline-offset:2px}
+#jf .jg .search .count{font-size:14px;color:var(--muted)}
+#jf .jg button{font:800 14px var(--font-primary);color:var(--ink);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-pill);padding:10px 16px;min-height:44px;cursor:pointer}
+#jf .jg button:hover,#jf .jg button:focus-visible{border-color:var(--brand-navy);outline:none}
+#jf .jg .journey{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:var(--space-3);position:relative;margin:var(--space-4) 0 var(--space-5)}
+#jf .jg .journey::before{content:"";position:absolute;left:12px;right:12px;top:11px;height:2px;background:var(--brand-magenta)}
+#jf .jg .stage{position:relative;padding-top:34px}
+#jf .jg .stage::before{content:"";position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:var(--radius-pill);background:var(--brand-magenta);box-shadow:0 0 0 4px var(--surface)}
+#jf .jg .stage h3{margin:0 0 var(--space-1);font-size:17px;line-height:23px}
+#jf .jg .stage p{margin:0 0 var(--space-2);font-size:14px;line-height:22px;color:var(--muted)}
+#jf .jg .chips{display:flex;flex-wrap:wrap;gap:var(--space-1)}
+#jf .jg .chips a{font-size:13px;font-weight:800;color:var(--ink);text-decoration:none;border:1px solid var(--hairline);border-radius:var(--radius-pill);padding:4px 10px;background:var(--surface)}
+#jf .jg .chips a:hover,#jf .jg .chips a:focus-visible{border-color:var(--brand-navy);outline:none}
+@media(max-width:760px){#jf .jg .journey{grid-template-columns:1fr;gap:var(--space-4)}
+#jf .jg .journey::before{left:11px;right:auto;top:12px;bottom:12px;width:2px;height:auto}
+#jf .jg .stage{padding:0 0 0 38px}
+#jf .jg .stage::before{top:4px}}
+#jf .jg .billable{border-left:2px solid var(--brand-magenta);padding:var(--space-2) 0 var(--space-2) var(--space-4);margin:0 0 var(--space-5);max-width:76ch}
+#jf .jg .billable b{font-weight:800}
+#jf .jg .cards{display:grid;gap:var(--space-3)}
+#jf .jg details.card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+#jf .jg details.card>summary{list-style:none;cursor:pointer;padding:var(--space-4);display:grid;grid-template-columns:auto 1fr auto;gap:var(--space-2) var(--space-4);align-items:baseline}
+#jf .jg details.card>summary::-webkit-details-marker{display:none}
+#jf .jg details.card>summary:focus-visible{outline:2px solid var(--brand-navy);outline-offset:-2px;border-radius:var(--radius-card)}
+#jf .jg .code{font-size:20px;font-weight:800;letter-spacing:-.01em}
+#jf .jg .nm{font-weight:800;font-size:17px;line-height:23px}
+#jf .jg .nm small{display:block;font-weight:400;font-size:14px;line-height:22px;color:var(--muted);margin-top:2px}
+#jf .jg .fs{font-size:13px;color:var(--muted);white-space:nowrap;text-align:right}
+#jf .jg .fs b{display:block;font-size:22px;line-height:26px;color:var(--ink);font-weight:800}
+#jf .jg .tog{grid-column:1/-1;font-size:13px;color:var(--muted)}
+#jf .jg details[open] .tog .o{display:none}
+#jf .jg details:not([open]) .tog .c{display:none}
+#jf .jg .body{padding:0 var(--space-4) var(--space-4)}
+#jf .jg .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--space-3) var(--space-5);margin-bottom:var(--space-4)}
+#jf .jg .facts h4{margin:0 0 var(--space-1);font-size:10px;line-height:14px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+#jf .jg .facts p{margin:0;font-size:14px;line-height:22px}
+#jf .jg .note{font-size:14px;line-height:22px;background:var(--surface-raised);border-radius:10px;padding:var(--space-3) var(--space-4);margin:0 0 var(--space-4)}
+#jf .jg table{width:100%;border-collapse:collapse;font-size:14px;line-height:22px}
+#jf .jg th{text-align:left;font-size:10px;line-height:14px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--muted);padding:8px 10px;border-bottom:2px solid var(--brand-navy)}
+#jf .jg td{padding:8px 10px;border-bottom:1px solid var(--hairline);vertical-align:top}
+#jf .jg td.cn{font-weight:800;width:34%;overflow-wrap:anywhere}
+#jf .jg .tag{display:inline-block;font-size:10px;line-height:14px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;border:1px solid var(--brand-navy);border-radius:var(--radius-pill);padding:2px 8px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+#jf .jg .grp{font-size:13px;color:var(--muted);margin:var(--space-4) 0 var(--space-2);font-weight:800}
+#jf .jg .empty{color:var(--muted);font-style:normal}
+#jf .jg footer{margin-top:var(--space-6);padding-top:var(--space-4);border-top:1px solid var(--hairline);font-size:13px;line-height:20px;color:var(--muted)}
+#jf .jg footer p{margin:0 0 var(--space-2)}
+#jf .jg .hide{display:none!important}
+#jf .jg mark{background:var(--magenta-tint);color:var(--ink);border-radius:3px}
+@media(max-width:600px){#jf .jg details.card>summary{grid-template-columns:1fr auto}
+#jf .jg .code{grid-column:1}
+#jf .jg .fs{grid-row:1;grid-column:2}
+#jf .jg .nm{grid-column:1/-1}
+#jf .jg table{font-size:13px}
+#jf .jg .stack thead{display:none}
+#jf .jg .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--hairline)}
+#jf .jg .stack td{display:block;border:0;padding:2px 0;width:auto}}
+@media(prefers-reduced-motion:no-preference){#jf .jg details.card[open] .body{animation:jg-in .18s ease-out}
+@keyframes jg-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}
+#jf .jg{max-width:none;margin:22px 0 0;padding:4px 28px 34px;border-radius:var(--radius-card);box-shadow:var(--shadow-card);font-size:16px;line-height:26px}
+#jf .jg h1{margin-top:var(--space-4)}
+#jf .jg .nav{position:static}
+
+#jf .jg h1{font-size:32px;line-height:36px;letter-spacing:-.02em}
+#jf .jg .empty{padding:0}
