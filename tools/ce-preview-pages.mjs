@@ -30,6 +30,11 @@
 // from Topping up brokers to Finished, build 42 staying live, and load 7 from waiting for GitHub to
 // every load ended, its GitHub answers invented here (no request leaves Node).
 //
+// Piece 5 (Not paid): a sixth person, who can view and record Not paid (the stub's Nia Example), and the Admin Example
+// can too ("+notpaid" in "who"). May26, the approved run, carries invented decisions (a current one, one replaced, one
+// withdrawn) over the invented lines' ids as its Finance file; the Not paid and record pages are drawn over them, and
+// every record page they link to. CE_SAY gains the function's recorded, withdrawn and refusal sentences.
+//
 // Piece 4 (approving): a fifth person, who can view, check and approve (the stub's Fin Example), and the
 // Admin Example can check and approve too ("+approve" in "who"). The Finance checks grid for June26 is drawn
 // over invented recompute reads (the ID625 deltas made up from the lines), each line's check form at the
@@ -69,6 +74,7 @@ const { checkRecordedMessage, CHECK_STALE } = await load('writes.ts');
 const { CHOOSE_OUTCOME_REFUSAL, NOTE_REQUIRED_REFUSAL } = await load('recompute.ts');
 const { checkOutcome } = await load('billing.ts');
 const { approvedMessage, countsMovedRefusal } = await load('finalise.ts');
+const { npRecorded, npWithdrawn, NP_NO_REASON, NP_NO_LINES, NP_STALE } = await load('writes.ts');
 const FIX = JSON.parse(readFileSync(join(folder, 'golden', 'fixtures.json'), 'utf8')).exceptions;
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -80,16 +86,23 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 // where viewing, deciding, building and approving all count as signed off (preview-stub.js ceSignedOff):
 // Lines and Exceptions open with view or decide, Finance checks with view or Finance check, Finalise with view
 // or Approve. Bea Example holds Build alone, so none of the three opens for her.
+// Piece 5 (Not paid): canRecordNotPaid (the tick, and the piece signed off, which the stub counts it as) and
+// canOpenNotPaid (View or the tick) for each person; only Admin Example and Nia Example hold the tick.
+const NO_NP = { canRecordNotPaid: false, canOpenNotPaid: false };
 const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: false };
 const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
 const OPENS_ALL = { canView: true, canOpenFinance: true, canOpenFinalise: true };
-const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL };
-const PEOPLE = [['decide+build+approve', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
-    ...NO_APPROVING, canView: true, canOpenFinance: false, canOpenFinalise: false }],
-  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL }],
+const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL,
+  canRecordNotPaid: true, canOpenNotPaid: true };
+const PEOPLE = [['decide+build+approve+notpaid', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
+    ...NO_APPROVING, ...NO_NP, canView: true, canOpenFinance: false, canOpenFinalise: false }],
+  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL, canOpenNotPaid: true, canRecordNotPaid: false }],
   ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING,
-    canView: false, canOpenFinance: false, canOpenFinalise: false }],
-  ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL }]];
+    ...NO_NP, canView: false, canOpenFinance: false, canOpenFinalise: false }],
+  ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL,
+    canOpenNotPaid: true, canRecordNotPaid: false }],
+  ['view+notpaid', { email: 'nia.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
+    canOpenNotPaid: true, canRecordNotPaid: true }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -258,6 +271,12 @@ const db = {
       broker_due_gbp: l.broker_due_gbp, rule_pay: l.rule_pay, rule_comments: l.rule_comments, decided_pay: l.decided_pay,
       decided_by: l.decided_by, decided_at: l.decided_at, effective_broker_id: l.effective_broker_id })) : []),
   currentInvoices: async () => [],
+  // Not paid (piece 5): May26, the approved run, has the invented decisions below, over the invented lines' ids as its
+  // Finance file; no other run has any, so no other page changes.
+  notPaid: async (runId) => copy(runId === MAY ? NOT_PAID : []),
+  notPaidLines: async () => new Map(),
+  financeFileLines: async (runId) => (runId === MAY ? LINES.filter((l) => l.effective_broker_id !== null)
+    .map((l) => ({ line_id: l.line_id, effective_broker_id: l.effective_broker_id, amount_gbp: l.broker_due_gbp })) : []),
   loadUpdate: async (id, loads, finished, message) => {
     const j = LOAD_JOBS[id];
     if (loads !== null) j.loads = copy(loads);
@@ -270,6 +289,19 @@ const db = {
 // ---- approving (piece 4): invented recompute deltas (a few lines differ from the run), an earlier check on
 // line 503, and a gate with nothing outstanding. May26's downloads read the same invented lines.
 const MAY = '22222222-2222-4222-8222-222222222222';
+const NP_LINE = (id) => { const l = LINES.find((x) => x.line_id === id); return { line_id: id, line_ref: l.line_ref, amount_gbp: l.broker_due_gbp }; };
+const NOT_PAID = [
+  { not_paid_id: '9001', broker_id: 12, reason: 'Broker agreement ended; Finance confirmed by email.', withdraws: false, supersedes: null,
+    recorded_by: 'phil@example.test', recorded_at: '2026-06-06T09:00:00.000Z', current: true, lines: ['501', '505'].map(NP_LINE) },
+  { not_paid_id: '9002', broker_id: 31, reason: 'Held pending a contract query.', withdraws: false, supersedes: null,
+    recorded_by: 'phil@example.test', recorded_at: '2026-06-06T09:05:00.000Z', current: false, lines: ['503'].map(NP_LINE) },
+  { not_paid_id: '9003', broker_id: 31, reason: 'Contract query not resolved; still held.', withdraws: false, supersedes: '9002',
+    recorded_by: 'phil@example.test', recorded_at: '2026-06-07T10:30:00.000Z', current: true, lines: ['503'].map(NP_LINE) },
+  { not_paid_id: '9004', broker_id: 7, reason: 'Duplicate of an earlier payment.', withdraws: false, supersedes: null,
+    recorded_by: 'phil@example.test', recorded_at: '2026-06-06T09:10:00.000Z', current: false, lines: ['511'].map(NP_LINE) },
+  { not_paid_id: '9005', broker_id: 7, reason: 'Duplicate was a different month; pay it.', withdraws: true, supersedes: '9004',
+    recorded_by: 'phil@example.test', recorded_at: '2026-06-07T11:00:00.000Z', current: false, lines: [] },
+];
 const DELTAS = { 505: '12000.000000', 507: '1000.000000', 512: '1100.000000' };
 const LINE_503_CHECKS = [{ check_id: '8001', check_type: 'recompute', outcome: 'queried', reported_value: '18.520000',
   recomputed_value: '18.517500', variance: '0.002500', note: 'Asked Yu for the July statement.', checked_by: 'fin.example@dyce-energy.co.uk',
@@ -326,6 +358,8 @@ const REQUESTS = [
   ['/finance', {}], ['/finance', { run: ['June26'], p: ['1'] }], ['/finance', { run: ['May26'] }],
   ['/finalise', {}], ['/finalise', { run: ['June26'] }], ['/finalise', { run: ['June26'], confirm: ['1'] }],
   ['/finalise', { run: ['May26'] }],
+  ['/not-paid', {}], ['/not-paid', { run: ['June26'] }], ['/not-paid', { run: ['May26'] }],
+  ['/not-paid-record', { run: ['May26'] }], ['/not-paid-record', { run: ['June26'] }],
 ];
 
 // A request's query from an address's or a form's pairs, every value kept.
@@ -383,6 +417,18 @@ for (const [path, query] of REQUESTS) {
   if (page && page.html) drawn.push(page.html);
 }
 
+// Not paid: every record page the drawn Not paid pages link to (a broker's lines, a decision replaced), and the pages
+// those link to, for the people who can record (the others are refused, which is kept too).
+for (let pass = 0; pass < 3; pass++) {
+  for (const html of drawn.slice()) {
+    for (const m of html.matchAll(/href="(\/not-paid(?:-record)?\?[^"]*)"/g)) {
+      const u = new URL(unesc(m[1]), 'https://ce.invalid');
+      const page = await both(u.pathname, queryOf(u.searchParams));
+      if (page && page.html) drawn.push(page.html);
+    }
+  }
+}
+
 // The deciding pages, at the addresses the decider's pages lead to: every link to one of them, the
 // bulk form's /decide for the first two lines (Yes) and for all the lines (No), and Choose broker by
 // its address (nothing links to it: the Exceptions page posts its own form).
@@ -438,7 +484,7 @@ for (loadStep = 0; loadStep < 3; loadStep++) {
 // Approving: each line's check form, at the address the Check links on the grid give, for the person who
 // can check; line 503's in two steps, its decision moved to 7005 between them.
 const finance = answers.find((a) => a.requests.some((r) => r.path === '/finance' && JSON.stringify(r.query) === '{}') &&
-  (a.who ?? []).includes('decide+build+approve'));
+  (a.who ?? []).includes('decide+build+approve+notpaid'));
 for (const m of (finance?.html ?? '').matchAll(/href="(\/finance-check\?[^"]*)"/g)) {
   const u = new URL(unesc(m[1]), 'https://ce.invalid');
   const query = queryOf(u.searchParams);
@@ -487,6 +533,8 @@ const SAY = {
   rechecked: checkOutcome('June26', {}, {}),
   countsMoved: countsMovedRefusal([0, 0]),
   approved: approvedMessage('June26', '{email}'),
+  npNoReason: NP_NO_REASON, npNoLines: NP_NO_LINES, npStale: NP_STALE,
+  npRecorded: npRecorded('{broker}', 1, '{money}'), npWithdrawn: npWithdrawn('{broker}'),
 };
 
 // ASCII only, and no "</" or "<!", so the stub is safe inside the page's <script>.

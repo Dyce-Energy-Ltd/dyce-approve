@@ -803,15 +803,19 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('{ id: "finalise", label: "Finalise", group: "Monthly run", need: [CE_VIEW, CE_APPROVE],\n'
                       '                desc: "Shows whether the run can be approved, what is blocking it and where each item is '
                       'fixed, and approves it when nothing is." },', page)
+        # Not paid (piece 5): opens with View or Not paid, directly after Finalise.
+        self.assertIn('const CE_NOT_PAID = "commission.not_paid";', page)
+        self.assertIn('{ id: "not_paid", label: "Not paid", group: "Monthly run", need: [CE_VIEW, CE_NOT_PAID],\n'
+                      '                desc: "Decisions not to pay a broker or lines on an approved run, and why." },', page)
         order = [page.index('{ id: "%s", label: "%s"' % pair) for pair in (("decisions", "Decisions"),
-                 ("finance", "Finance checks"), ("finalise", "Finalise"), ("runs", "Runs"), ("availability", "Availability"))]
+                 ("finance", "Finance checks"), ("finalise", "Finalise"), ("not_paid", "Not paid"), ("runs", "Runs"), ("availability", "Availability"))]
         self.assertEqual(order, sorted(order))
         self.assertIn('"aria-current": x.id === it.id ? "page" : null, title: x.desc || null, text: x.label });', page)
         # The downloads' workbook maker (parts/commission-files.js, window.CeFiles) is inlined after
         # SheetJS (PR_XLSX), which it is handed, and before the module that uses it.
         self.assertLess(page.index("const PR_XLSX = {{XLSX_LIB}};"), page.index("{{COMMISSION_FILES_JS}}"))
         self.assertLess(page.index("{{COMMISSION_FILES_JS}}"), page.index("{{COMMISSION_JS}}"))
-        self.assertIn("Finance check opens Finance checks; Approve opens Finalise.", page)
+        self.assertIn("Finance check opens Finance checks; Approve opens Finalise; Not paid opens Not paid.", page)
         # Piece 3 (building): Availability opens with View or Build, as the function's PAGE_TICKS does;
         # Build and Load are its buttons, and their job pages are reached from it (no menu item).
         self.assertIn('{ id: "availability", label: "Availability", group: "Monthly run", need: [CE_VIEW, CE_BUILD] }],', page)
@@ -833,14 +837,18 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision",'
                       ' "/decide", "/set-broker", "/choose-broker", "/resolve",'
                       ' "/availability", "/availability-month", "/build-job", "/load-job",'
-                      ' "/finance", "/finance-check", "/finalise"]);', js)
+                      ' "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record"]);', js)
         # A form that posts is an act call, its action named by the form's path. Piece 4: the line
         # check form posts to /finance-check, Re-check now to /check-billing, the approve to /finalise.
         self.assertIn('const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker",'
                       ' "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load",'
-                      ' "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise" };', js)
+                      ' "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise",\n'
+                      '      "/not-paid": "not_paid", "/not-paid-withdraw": "not_paid_withdraw" };', js)
         self.assertIn('"/finance": "finance", "/finance-check": "finance", "/finalise": "finalise"', js)
-        self.assertIn('finance: "/finance", finalise: "/finalise"', js)
+        self.assertIn('finance: "/finance", finalise: "/finalise", not_paid: "/not-paid"', js)
+        # Piece 5 (Not paid): both pages belong to the menu item not_paid; /not-paid-withdraw is a post path only.
+        self.assertIn('"/not-paid": "not_paid", "/not-paid-record": "not_paid"', js)
+        self.assertNotIn('"/not-paid-withdraw"]', js)
         # Piece 4's downloads: the file op through the one fetch, the answer made into bytes by
         # CeFiles with the hub's SheetJS, saved through a Blob link as Pricing saves its files (no
         # window.open), and drawn on Lines for the Finance file tick with the laptop's note.
@@ -926,6 +934,16 @@ class CommittedPagesTests(unittest.TestCase):
                          "/decide", "/set-broker", "/choose-broker", "/resolve",
                          "/availability", "/availability-month", "/build-job", "/load-job",
                          "/finance", "/finance-check", "/finalise"} <= paths, paths)
+        # Piece 5 (Not paid): the tick (sort 56), the switch, and Nia Example, who holds View and Not paid.
+        self.assertIn('{ code: "commission.not_paid", tool: "Commission Engine", label: "Not paid" }', stub)
+        self.assertLess(stub.index('{ code: "commission.finance_file", tool: "Commission Engine"'),
+                        stub.index('{ code: "commission.not_paid", tool: "Commission Engine"'))
+        self.assertIn('cenotpaid: "nia.example@dyce-energy.co.uk"', stub)
+        self.assertIn('display_name: "Nia Example"', stub)
+        self.assertIn('grants: ["commission.view", "commission.not_paid"]', stub)
+        self.assertIn('"/not-paid": [CE_VIEW, CE_NOT_PAID], "/not-paid-record": [CE_NOT_PAID]', stub)
+        self.assertIn('not_paid: CE_NOT_PAID, not_paid_withdraw: CE_NOT_PAID', stub)
+        self.assertIn("not_paid: true", stub)
         self.assertIn('{ code: "commission.view", tool: "Commission Engine", label: "View" }', stub)
         # Piece 2: the Decide tick, the act op's answers and the function's own sentences.
         self.assertIn('{ code: "commission.decide", tool: "Commission Engine", label: "Decide" }', stub)
@@ -952,7 +970,7 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('"/line": [CE_VIEW, CE_DECIDE]', stub)
         self.assertIn('"/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE]', stub)
         self.assertIn('finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE', stub)
-        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET };", stub)
+        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true };", stub)
         self.assertIn('var CE_NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";', stub)
         self.assertIn("  var CE_FILES = {", block)
 
@@ -990,7 +1008,7 @@ class CommittedPagesTests(unittest.TestCase):
         # ?as=ceapprove: View with Finance check, Approve and Finance file, approving signed off;
         # with notyet=1 approving is not signed off, so each approving page, act and download refuses.
         for query in ("as=admin", "as=viewer", "as=ceview", "as=cedecide", "as=cebuild", "as=ceapprove",
-                      "as=ceapprove&notyet=1"):
+                      "as=ceapprove&notyet=1", "as=cenotpaid"):
             with self.subTest(query=query):
                 r = subprocess.run(
                     [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
