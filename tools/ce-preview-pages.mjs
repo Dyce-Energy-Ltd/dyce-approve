@@ -76,13 +76,20 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 // Who the pages are drawn for, each with the stub's name for them: the stub's Admin Example, who can
 // decide and build, someone who can only decide, someone who can only view and someone who can only build.
 // Piece 4: the approving flags (canFinanceCheck, canApprove, canDownload) for the Admin Example and Fin Example.
+// canView, canOpenFinance and canOpenFinalise are core.ts whoFor's answers for each person's ticks in the stub,
+// where viewing, deciding, building and approving all count as signed off (preview-stub.js ceSignedOff):
+// Lines and Exceptions open with view or decide, Finance checks with view or Finance check, Finalise with view
+// or Approve. Bea Example holds Build alone, so none of the three opens for her.
 const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: false };
 const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
-const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING };
-const PEOPLE = [['decide+build+approve', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false, ...NO_APPROVING }],
-  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING }],
-  ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING }],
-  ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING }]];
+const OPENS_ALL = { canView: true, canOpenFinance: true, canOpenFinalise: true };
+const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL };
+const PEOPLE = [['decide+build+approve', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
+    ...NO_APPROVING, canView: true, canOpenFinance: false, canOpenFinalise: false }],
+  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL }],
+  ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING,
+    canView: false, canOpenFinance: false, canOpenFinalise: false }],
+  ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -290,7 +297,7 @@ const LOAD_JOBS = { 7: { load_job_id: '7', month_token: 'June26', requested_by: 
   loads: WORKFLOWS.map((w) => newRun(w, '2026-06-01', at(119), LOADER)), finished_at: null, message: null } };
 // GitHub as the load's page sees it at each step: no run yet, running, ended (one workflow since dyce-spine #300).
 let loadStep = 0;
-const RUN_IDS = { 'Dyce-Energy-Ltd/dyce-data-pipelines': 9100000001, 'Dyce-Energy-Ltd/hubspot-supabase': 9100000002 };
+const RUN_IDS = { 'Dyce-Energy-Ltd/dyce-data-pipelines': 9100000001 };
 const runOf = (repo, status, conclusion) => ({ id: RUN_IDS[repo], created_at: at(110).slice(0, 19) + 'Z', event: 'workflow_dispatch',
   html_url: `https://github.com/${repo}/actions/runs/${RUN_IDS[repo]}`, triggering_actor: { login: LOADER }, status, conclusion });
 const GITHUB = {

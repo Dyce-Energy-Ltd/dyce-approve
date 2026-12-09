@@ -50,8 +50,9 @@
 // Finalise's Re-check now posts check_billing; Review and finalise asks for the confirm panel as a page
 // (a get form) and sends nothing; an Approve whose counts moved is refused in place; Approve posts
 // finalise with the counts the panel showed. ?as=ceview sees Finance checks and Finalise read-only and
-// no downloads; ?as=ceapprove (View, Finance check, Approve and Finance file) downloads, checks and
-// approves; with &notyet=1 (approving not signed off) every approving page, act and download is refused
+// no downloads; ?as=ceapprove (View, Finance check, Approve and Finance file: a preview convenience, as
+// dyce-prod releases only Approve, so a colleague there never holds Finance check or Finance file)
+// downloads, checks and approves; with &notyet=1 (approving not signed off) every approving page, act and download is refused
 // with the not-yet sentence, though the menu items and buttons show (the function is the gate).
 (() => {
   const PAGES = ["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker",
@@ -742,7 +743,7 @@
     n = acts().length;
     approveForm().querySelector('button[type="submit"]').click();
     await until(() => acts().length > n && msg() === "June26 approved by " + email + "." && !$("#ce").getAttribute("aria-busy"));
-    check("Approve posts finalise with the counts the panel showed", sorted(lastAct().args.fields) === sorted({ run: ["June26"], seen_maybe: ["0"], seen_blocking: ["0"], confirmed: ["1"] }), JSON.stringify(lastAct().args));
+    check("Approve posts finalise with the run id and the counts the panel showed", sorted(lastAct().args.fields) === sorted({ run: ["June26"], run_id: ["11111111-1111-4111-8111-111111111111"], seen_maybe: ["0"], seen_blocking: ["0"], confirmed: ["1"] }), JSON.stringify(lastAct().args));
     check("then the run's Finalise page, with the message", msg() === "June26 approved by " + email + "." && heading() === "Finalise June26" &&
       JSON.stringify(lastCall().args.query) === '{"run":["June26"]}', msg());
   }

@@ -8019,7 +8019,11 @@ function formChanges(items, held, typed) {
       return o && o.value && o.textContent === o.value ? o.value : null;
     }
     // Commission workbook and Finance file after Lines' totals, as the laptop's object tools sit over
-    // its grid, for a run and a holder of the Finance file tick.
+    // its grid, for a run and a holder of the Finance file tick. The tick alone stands for the function's
+    // Who.canDownload (the tick, and Phil or the approving switch): commission.finance_file is never
+    // released at sign-off (spec 4.2; only commission.approve is), and the release guard on hub.grant
+    // keeps an unreleased tick Phil's, so whoever holds it is Phil, who needs no switch. If it is ever
+    // released this must also read the switch. The function's file op checks both on every call.
     function addDownloads(t) {
       if (t.path !== "/lines" || !ticks().includes(CE_FINANCE_FILE)) return;
       const run = shownRun(), at = parts.body.querySelector(".ce-totals");
