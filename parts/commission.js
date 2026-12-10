@@ -47,35 +47,58 @@
   // parts/commission-files.js). Hiding the buttons is tidiness: the function checks the tick and the
   // approving switch on every call.
   //
-  // Piece 5 (Not paid). Not paid (/not-paid) and its record form page (/not-paid-record) are pages under
+  // Not paid (its own piece, plan 2026-12-09-commission-not-paid). Not paid (/not-paid) and its record form page (/not-paid-record) are pages under
   // the menu item not_paid, which opens with View or the Not paid tick. /not-paid is also a post path
   // (not_paid: record or replace a decision not to pay a broker or lines on an approved run) and
   // /not-paid-withdraw a post path only (not_paid_withdraw), as /finalise and /check-billing are for
   // piece 4. It writes a record only: nothing is paid or unpaid by it. The function checks the tick and
   // the piece's sign-off switch on every call.
+  //
+  // Piece 5 (Invoices and sending, plan 2026-12-10-commission-piece-5). Invoices (/invoices), Generate invoices
+  // (/invoice-generate, with ?confirm=1 its confirm panel, a get form as Finalise's), Schedule send (/send-schedule,
+  // whose Check is a get form carrying the datetime-local send_at) and Reopen on a Finance query (/run-reopen, a
+  // textarea named query_text) are pages under the menu item invoices, which opens with the Invoices tick. Their forms
+  // post /invoice-generate (generate), /invoice-files (invoice_files), /send-schedule (schedule), /send-cancel
+  // (send_cancel), /run-reopen (reopen), /send-retry (send_retry) and /send-mark (send_mark). The Invoices page's
+  // PDF, Workbook and Download buttons (data-ce-file invoice_pdf, invoice_report and invoice_eml, with data-run, the
+  // month, and data-invoice or data-message) are downloads through the same file op and Blob save as the workbook's.
+  // Generate writes no file: the Invoices page draws a form marked data-ce-continue (Save the remaining files) while
+  // any invoice still lacks its files, and this page submits it once more, through act() and call() as any form,
+  // CONTINUE_AFTER after a page carrying it draws (pre-flight ruling F10). It stops when the page drawn has no such
+  // form, when the round was refused or did not answer (any answer that is not a success, a 409 included: the page
+  // drawn again after a refusal may still carry the form, and is not pressed), when the page shows an error, when
+  // the person moves (ceGen) or signs out, and after CONTINUE_MAX rounds since the page was opened, which the message
+  // line then says. Every email goes to Phil only: nothing here sends one or changes who it goes to; the function
+  // checks the tick and the invoicing switch on every call.
   // Inlined into hub.html's script by build.py (the COMMISSION_JS include), so it uses the hub's token, me,
   // gen, where, TOOLS, ticks, el, $, say, explain, showSignIn, setCrumb, keepWhere, dvSanitise, CE_FINANCE_FILE,
   // PR_XLSX and CeFiles.
   const CE = (() => {
     const CE_ENDPOINT = "https://rlpnbwjppylhcpybpqim.supabase.co/functions/v1/commission-engine";
     // The function's pages (core.ts PAGE_PIECE). A link or form to any other address is not followed.
-    const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job", "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record"]);
-    // A form that posts is an act call; its path names the action. /uplift and /check-billing are form
-    // actions only, never pages.
+    const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job", "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record",
+      "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen"]);
+    // A form that posts is an act call; its path names the action. /uplift, /check-billing, /not-paid-withdraw,
+    // /invoice-files, /send-cancel, /send-retry and /send-mark are form actions only, never pages.
     const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker", "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load", "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise",
-      "/not-paid": "not_paid", "/not-paid-withdraw": "not_paid_withdraw" };
+      "/not-paid": "not_paid", "/not-paid-withdraw": "not_paid_withdraw",
+      "/invoice-generate": "generate", "/invoice-files": "invoice_files", "/send-schedule": "schedule", "/send-cancel": "send_cancel", "/run-reopen": "reopen", "/send-retry": "send_retry", "/send-mark": "send_mark" };
     // The side menu item each page sits under, and the page each item opens.
     const ITEM = { "/runs": "runs", "/run": "runs", "/lines": "lines", "/line": "lines", "/exceptions": "exceptions",
       "/decisions": "decisions", "/decision": "decisions", "/decide": "lines", "/set-broker": "exceptions",
       "/choose-broker": "exceptions", "/resolve": "exceptions", "/availability": "availability", "/availability-month": "availability",
       "/build-job": "availability", "/load-job": "availability", "/finance": "finance", "/finance-check": "finance", "/finalise": "finalise",
-      "/not-paid": "not_paid", "/not-paid-record": "not_paid" };
-    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid" };
+      "/not-paid": "not_paid", "/not-paid-record": "not_paid",
+      "/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices" };
+    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid", invoices: "/invoices" };
     // What the function counts as blank in a reason (pystr.ts BLANK_CHARACTERS, the laptop's
     // decisions.BLANK_CHARACTERS), and the laptop's sentence for a No without one (deciding.ts).
     const BLANK = " \u00a0\t\r\n";
     const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
     let ceGen = 0, hubGen = -1, root = null, parts = null, shown = null;
+    // Piece 5: the rounds of Save the remaining files sent by this page since the page was opened, and whether the
+    // submit on its way is one of them.
+    let rounds = 0, pressing = false;
 
     // ---------- the function. A signedOut answer ends the session as api() does.
     async function call(op, fields) {
@@ -87,7 +110,7 @@
       } catch { throw { message: "The server did not answer. Check your connection and try again.", unanswered: true }; }
       if (!j || typeof j !== "object") throw { message: "Unexpected answer from the server." };
       if (res.status === 401 && j.signedOut) { if (t && token === t) showSignIn("Your session has ended. Sign in again."); throw { signedOut: true, message: "Your session has ended. Sign in again." }; }
-      if (!j.ok) throw { message: j.error || "Something went wrong." };
+      if (!res.ok || !j.ok) throw { message: j.error || "Something went wrong." };
       return j;
     }
     const still = (n) => n === ceGen && hubGen === gen && !!me && !!root && root.isConnected;
@@ -159,6 +182,8 @@
     // when the page is the one shown before, where it was (keep) and the row to focus (line).
     async function go(t, moved, after) {
       stopFollowing();
+      // A page asked for by the person (a link, a get form, the menu), not an act's answer: its rounds start again.
+      if (!after) rounds = 0;
       const n = ++ceGen;
       say(parts.msg, "Loading…"); root.setAttribute("aria-busy", "true");
       try {
@@ -173,6 +198,7 @@
           if (root.getBoundingClientRect().top < 0) root.scrollIntoView();
         }
         watch(t, Date.now());
+        keepSaving(after);
       } catch (err) {
         if (still(n) && !(err && err.signedOut)) {
           // The page shown stays; after an act its controls are freed and its sentence is kept.
@@ -209,7 +235,7 @@
     }
 
     // ---------- acting: the act op, the controls held while it is on its way, and back where it was
-    const controls = () => parts.body.querySelectorAll("input, select, button");
+    const controls = () => parts.body.querySelectorAll("input, select, button, textarea");
     // Every control on the page held, or freed. By the DOM: the sanitiser lets no disabled through.
     function hold() { for (const c of controls()) c.disabled = true; }
     function free() { for (const c of controls()) c.disabled = false; }
@@ -319,8 +345,8 @@
     const POLL = { "/build-job": 3000, "/load-job": 10000 };
     const POLL_FOR = 15 * 60 * 1000;
     const STOPPED_CHECKING = "This page stopped checking after 15 minutes. Open it again to see where it is.";
-    let follow = null;
-    function stopFollowing() { if (follow) clearTimeout(follow.timer); follow = null; }
+    let follow = null, saving = null;
+    function stopFollowing() { if (follow) clearTimeout(follow.timer); follow = null; if (saving) clearTimeout(saving); saving = null; }
     // After the page t is drawn: the next ask, if t is a job's page and the job is live. since is when
     // the person opened the page; the asks it leads to keep it.
     function watch(t, since) {
@@ -331,7 +357,7 @@
       follow = { timer: setTimeout(() => ask(t, n, since), every) };
     }
     // The page's focusable things, so focus can go back to the same one after a redraw.
-    const focusable = () => [...parts.body.querySelectorAll("h2, a, button, input, select")];
+    const focusable = () => [...parts.body.querySelectorAll("h2, a, button, input, select, textarea")];
     function focusedAt() { const a = document.activeElement; return a && parts.body.contains(a) ? focusable().indexOf(a) : -1; }
     function focusAt(i) {
       if (i < 0) return;
@@ -372,6 +398,27 @@
       return null;
     }
 
+    // ---------- saving the invoice files by itself (piece 5, pre-flight ruling F10)
+    const CONTINUE_MAX = 40;
+    const CONTINUE_AFTER = 300;
+    const STOPPED_SAVING = "This page stopped saving the files by itself after 40 rounds. Press Save the remaining files to go on.";
+    // After a page draws: its data-ce-continue form submitted once more, CONTINUE_AFTER later, through onSubmit and
+    // act() as a press would be. Not after a refused or unanswered round (after.refused), not while the message line
+    // shows an error, and not past CONTINUE_MAX rounds since the page was opened.
+    function keepSaving(after) {
+      const f = parts.body.querySelector("form[data-ce-continue]");
+      if (!f || (after && after.refused) || parts.msg.classList.contains("refused")) return;
+      if (rounds >= CONTINUE_MAX) { say(parts.msg, [parts.msg.textContent, STOPPED_SAVING].filter(Boolean).join(" ")); return; }
+      const n = ceGen;
+      saving = setTimeout(() => {
+        saving = null;
+        if (!still(n) || !f.isConnected) return;
+        rounds++;
+        pressing = true;
+        try { f.requestSubmit(); } finally { pressing = false; }
+      }, CONTINUE_AFTER);
+    }
+
     // ---------- the downloads on Lines (piece 4)
     // line/change_list.html's note (PY 2.7), its first clause bold as the laptop has it.
     const FILE_NOTE_BOLD = "Both exports are of the whole run, not of the filter on screen";
@@ -405,18 +452,27 @@
       const a = el("a", { href: url, download: f.name }); document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
-    // One download: the file op for the button's run, then the bytes saved. The page stays as it is; a
-    // refusal shows its sentence. An answer that arrives after a move is dropped (ceGen is not bumped
-    // here, so the page shown is not dropped by it).
+    // Piece 5: the Invoices page's buttons, and the field each sends from its data- attribute.
+    const FILE_ID = { invoice_pdf: "invoice", invoice_report: "invoice", invoice_eml: "message" };
+    // One download: the file op for the button's run (and, for an invoice file, its invoice or email), then the
+    // bytes saved. The page stays as it is; a refusal shows its sentence. An answer that arrives after a move is
+    // dropped (ceGen is not bumped here, so the page shown is not dropped by it).
     async function download(b) {
       const kind = b.getAttribute("data-ce-file"), run = b.getAttribute("data-run");
-      if ((kind !== "workbook" && kind !== "finance") || !run) return;
+      const idName = Object.hasOwn(FILE_ID, kind) ? FILE_ID[kind] : null;
+      if ((kind !== "workbook" && kind !== "finance" && !idName) || !run) return;
+      const fields = { kind, run };
+      if (idName) {
+        const id = b.getAttribute("data-" + idName);
+        if (!id) return;
+        fields[idName] = id;
+      }
       const n = ceGen;
       const buttons = [...parts.body.querySelectorAll("button[data-ce-file]")];
       for (const x of buttons) x.disabled = true;
       say(parts.msg, "Preparing the file…");
       try {
-        const r = await call("file", { kind, run });
+        const r = await call("file", fields);
         if (!still(n)) return;
         let f;
         try { f = CeFiles.fileFor(PR_XLSX, kind, r.file); } catch { throw { message: "Unexpected answer from the server." }; }
@@ -455,6 +511,8 @@
       const fields = Object.create(null);
       for (const [k, v] of new FormData(f, e.submitter || null)) if (typeof v === "string") addTo(fields, k, v);
       const method = f.getAttribute("method");
+      // The person pressing Save the remaining files themselves starts its rounds again.
+      if (!pressing && f.hasAttribute("data-ce-continue")) rounds = 0;
       if (method === "post") {
         const action = actionOf(f.getAttribute("action") || "");
         if (action) act(action, fields, null);
@@ -479,6 +537,6 @@
 
     // On sign-out nothing from these pages stays: showSignIn has emptied #main and the side menu,
     // answers on their way are dropped, and a job's page is not asked for again.
-    function reset() { stopFollowing(); ceGen++; root = null; parts = null; shown = null; }
+    function reset() { stopFollowing(); ceGen++; root = null; parts = null; shown = null; rounds = 0; }
     return { show, reset };
   })();

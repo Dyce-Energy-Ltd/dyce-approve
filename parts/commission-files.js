@@ -1,4 +1,4 @@
-/* The Commission Engine's two downloads (piece 4), as the page makes them from the commission-engine
+/* The Commission Engine's downloads (piece 4, and the three invoice files of piece 5), as the page makes them from the commission-engine
    function's `file` op. Pure: no DOM, no fetch, no storage. Loaded inline in the hub (build.py's
    COMMISSION_FILES_JS include, as window.CeFiles) and by the Node tests (tests/commission_files.test.js).
 
@@ -15,6 +15,10 @@
      - a date cell is the Excel serial day with the number format yyyy-mm-dd (openpyxl's default for a
        date), so Excel shows it as a date;
      - null is no cell.
+   Piece 5: the three invoice downloads (invoice-downloads.ts) are {name, type, base64} too, decoded straight into
+   bytes as the Finance file is: the invoice's stored PDF (application/pdf), its stored backing workbook (the workbook
+   type) and an email as .eml (message/rfc822). The name must match INVOICE_NAME (letters, digits, _ or -, then .pdf,
+   .xlsx or .eml), with the extension of its kind, and the type must be its kind's.
    Anything else in the answer is not saved: the page says the answer was unexpected. */
 (function (root) {
   "use strict";
@@ -29,6 +33,15 @@
   // The file names the function gives (exports.ts commissionFilename, finalise.ts financeFilename):
   // letters, digits, underscores and one extension.
   const NAMES = { finance: /^[A-Za-z0-9_-]{1,200}\.csv$/, workbook: /^[A-Za-z0-9_-]{1,200}\.xlsx$/ };
+  // The invoice downloads' names (invoice-files.ts pdfName and xlsxName, invoice-downloads.ts <invoice_ref>.eml;
+  // invoice_ref_prefix is [A-Za-z0-9]{1,20}), and each kind's extension and type (invoicing-writes.ts PDF_TYPE,
+  // exports.ts WORKBOOK_TYPE, invoice-downloads.ts EML_TYPE).
+  const INVOICE_NAME = /^[A-Za-z0-9_-]{1,200}\.(pdf|xlsx|eml)$/;
+  const INVOICE_KINDS = {
+    invoice_pdf: { ext: "pdf", type: "application/pdf" },
+    invoice_report: { ext: "xlsx", type: WORKBOOK_TYPE },
+    invoice_eml: { ext: "eml", type: "message/rfc822" },
+  };
   // A sheet name Excel takes: 1 to 31 characters, none of : \ / ? * [ ].
   const SHEET = /^[^:\\/?*[\]]{1,31}$/;
   const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
@@ -92,6 +105,14 @@
 
   // What to save for the file op's answer of the given kind: {name, type, bytes}.
   function fileFor(XLSX, kind, file) {
+    if (Object.prototype.hasOwnProperty.call(INVOICE_KINDS, kind)) {
+      const want = INVOICE_KINDS[kind];
+      if (!file || typeof file !== "object" || typeof file.name !== "string") throw bad("name");
+      const m = INVOICE_NAME.exec(file.name);
+      if (!m || m[1] !== want.ext) throw bad("name");
+      if (file.type !== want.type) throw bad("type");
+      return { name: file.name, type: want.type, bytes: bytesFromBase64(file.base64) };
+    }
     if (!Object.prototype.hasOwnProperty.call(NAMES, kind)) throw bad("kind");
     if (!file || typeof file !== "object" || typeof file.name !== "string" || !NAMES[kind].test(file.name)) throw bad("name");
     if (kind === "finance") {
@@ -101,7 +122,7 @@
     return { name: file.name, type: WORKBOOK_TYPE, bytes: workbookBytes(XLSX, file) };
   }
 
-  const api = { WORKBOOK_TYPE, CSV_TYPE, DATE_FORMAT, bytesFromBase64, serialDay, workbookAoa, workbookBytes, fileFor };
+  const api = { WORKBOOK_TYPE, CSV_TYPE, DATE_FORMAT, INVOICE_NAME, bytesFromBase64, serialDay, workbookAoa, workbookBytes, fileFor };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CeFiles = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

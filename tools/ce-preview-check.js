@@ -54,10 +54,20 @@
 // dyce-prod releases only Approve, so a colleague there never holds Finance check or Finance file)
 // downloads, checks and approves; with &notyet=1 (approving not signed off) every approving page, act and download is refused
 // with the not-yet sentence, though the menu items and buttons show (the function is the gate).
+// Invoices and sending (piece 5), as Ivy Example (?as=ceinvoice: View and Invoices): Invoices is its own group after
+// the Monthly run, with the laptop's description as its title, and opens the function's page for the newest run.
+// A page carrying the function's data-ce-continue form (files still to save) has it submitted once more 300 ms
+// after it draws, and the next page, with no such form, stops it; a refused round (409, the PDF that cannot be
+// made) shows its sentence and is not sent again, though the page drawn again still carries the form; a run whose
+// files never finish stops after CONTINUE_MAX (40) rounds and says so. The PDF, workbook and .eml buttons send the
+// month and the invoice or the email to the file op and save the bytes under the function's name; a name outside
+// the pattern is not saved. Retry and It didn't go post their forms; Schedule send's datetime-local box and
+// Reopen's query box survive the sanitiser and post as the browser reads them; Generate goes through its confirm
+// panel. Pages the check opens by address get a link added to the page, as the function would draw it.
 (() => {
   const PAGES = ["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker",
     "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job",
-    "/finance", "/finance-check", "/finalise"];
+    "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record", "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen"];
   const REFUSAL = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
   const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away.";
   const NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
@@ -65,7 +75,9 @@
   const FILE_NOTE = "Both exports are of the whole run, not of the filter on screen, and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
   const FINANCE_DESC = "Each line's commission recomputed from the source data and set against the run, worst difference first, for Finance to agree or query.";
   const FINALISE_DESC = "Shows whether the run can be approved, what is blocking it and where each item is fixed, and approves it when nothing is.";
-  const MENU_ALL = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Not paid", "Runs", "Availability"];
+  const MENU_RUN = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Not paid", "Runs", "Availability"];
+  const MENU_ALL = [...MENU_RUN, "Invoices", "Invoices"];
+  const INVOICES_DESC = "The run's broker invoices and their total, set against the Finance file's payable total for the same run.";
   const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
   const HOSTILE = "<img src=x onerror=alert(1)>";
   const CRUMB = "Commission Engine / Monthly run / ";
@@ -112,7 +124,7 @@
     check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") < tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
     check("Finance checks and Finalise carry the laptop's descriptions", menu("finance") && menu("finance").title === FINANCE_DESC && menu("finalise").title === FINALISE_DESC && !menu("lines").hasAttribute("title"));
     check("Runs is marked", current() && current().item === "runs");
     check("the heading is the tool's", text("#ce > h1") === "Commission Engine");
@@ -714,7 +726,7 @@
     menu("finalise").click();
     await until(() => heading() === "Finalise June26");
     check("Finalise opens its page under its own item", heading() === "Finalise June26" && current().item === "finalise" && text("#crumb") === CRUMB + "Finalise", heading());
-    check("with call 5's sentence", /Invoices, reopening and ad-hoc cases are still on the laptop until they move to DNA Hub\./.test(text("#ce .ce-body")));
+    check("with call 5's sentence", /Ad-hoc cases are still on the laptop until they move to DNA Hub\./.test(text("#ce .ce-body")));
     let n = acts().length;
     const recheck = $('#ce form[method="post"][action="/check-billing"] button');
     check("Re-check now is drawn", !!recheck);
@@ -755,12 +767,12 @@
   }
 
   // View, Finance check, Approve and Finance file. With notyet=1, approving is not signed off.
-  // Piece 5 (Not paid), as Nia Example (View and Not paid): the whole Monthly run, Not paid after Finalise,
+  // Not paid (its own piece), as Nia Example (View and Not paid): the whole Monthly run, Not paid after Finalise,
   // with its description as its title.
   async function cenotpaid() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, Not paid after Finalise", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is the whole Monthly run, Not paid after Finalise", JSON.stringify(side) === JSON.stringify(MENU_RUN), JSON.stringify(side));
     check("Not paid carries its description as its title", !!menu("not_paid") && menu("not_paid").title === "Decisions not to pay a broker or lines on an approved run, and why.", menu("not_paid") && menu("not_paid").title);
     // The function's own page: Not paid for the latest run (June26, a draft), with its note that a decision
     // can be recorded once the run is approved, under its own menu item, and no record link or form (no run to record on).
@@ -769,10 +781,209 @@
     check("Not paid opens the function's page under its own item", heading() === "Not paid June26" && current().item === "not_paid" && text("#crumb") === CRUMB + "Not paid", heading());
     check("it carries the function's note and records nothing on a draft run", /Not paid decisions can be recorded once the run is approved\./.test(text("#ce .ce-body")) && !$('#ce a[href^="/not-paid-record"]') && !$('#ce form[method="post"]'), text("#ce .ce-body").slice(0, 300));
   }
+
+  // ---------- Invoices and sending (piece 5)
+  const INVOICES_CRUMB = "Commission Engine / Invoices / Invoices";
+  const SAVED_LAST = "Saved the files for 1 more invoice. Every invoice now has its files.";
+  const SAVED_MORE = "Saved the files for 1 more invoice. 1 still to save.";
+  const RENDER_REFUSED = "The invoice PDF for broker_id 31 could not be made, so its files were not saved. Report this rather than working round it.";
+  const STOPPED_SAVING = "This page stopped saving the files by itself after 40 rounds. Press Save the remaining files to go on.";
+  const filesActs = () => acts().filter((a) => a.action === "invoice_files");
+  const continueForm = () => $("#ce form[data-ce-continue]");
+  const invButton = (kind, id) => $(`#ce button[data-ce-file="${kind}"][data-invoice="${id}"], #ce button[data-ce-file="${kind}"][data-message="${id}"]`);
+  // A page the check opens by its address: a link added to the page, as the function would draw it, and clicked.
+  function follow(href) {
+    const a = document.createElement("a");
+    a.setAttribute("data-dv-href", href); a.setAttribute("href", "#"); a.textContent = "go";
+    $("#ce .ce-body").append(a);
+    a.click();
+  }
+  const settled = () => !$("#ce").getAttribute("aria-busy");
+  async function ceinvoice() {
+    if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
+    const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
+    check("the side menu is the whole Monthly run, then Invoices in its own group", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("Invoices carries the laptop's description as its title", !!menu("invoices") && menu("invoices").title === INVOICES_DESC, menu("invoices") && menu("invoices").title);
+    // The newest run (June26, a draft): no invoices, nothing to generate, nothing to save, nothing sent by itself.
+    menu("invoices").click();
+    await until(() => heading() === "Invoices: June26");
+    await sleep(800);
+    check("Invoices opens the function's page for the newest run under its own item", heading() === "Invoices: June26" && current().item === "invoices" &&
+      text("#crumb") === INVOICES_CRUMB && JSON.stringify(lastCall().args) === '{"path":"/invoices","query":{}}', heading() + " / " + text("#crumb"));
+    check("a draft run has no invoices, no Generate link and no continue form, and nothing is sent", /No invoices have been generated for this run\./.test(text("#ce .ce-body")) &&
+      !link("/invoice-generate?run=June26") && !continueForm() && acts().length === 0 && /Every email goes to Phil only, not to any broker\./.test(text("#ce .ce-body")), text("#ce .ce-body").slice(0, 300));
+
+    // Mar26: one invoice's files still to save. The continue form is pressed once by itself, 300 ms after the page
+    // draws; the next page has no form, so nothing more is sent.
+    follow("/invoices?run=Mar26");
+    await until(() => heading() === "Invoices: Mar26");
+    const drawnAt = performance.now();
+    check("Mar26 is drawn with the continue form and its button", !!continueForm() && continueForm().getAttribute("action") === "/invoice-files" &&
+      continueForm().textContent.trim() === "Save the remaining files", text("#ce .ce-body").slice(0, 300));
+    await until(() => filesActs().length === 1 && msg() === SAVED_LAST && settled());
+    await sleep(1500);
+    const first = filesActs()[0];
+    check("the form is submitted once by itself, about 300 ms after the page drew, as the invoice_files action", filesActs().length === 1 && first &&
+      sorted(first.args.fields) === sorted({ run: ["Mar26"] }) && first.status === 200 && first.at - drawnAt >= 250, JSON.stringify(first) + " " + (first && first.at - drawnAt));
+    check("the next page carries no continue form, so nothing more is sent", heading() === "Invoices: Mar26" && !continueForm() && msg() === SAVED_LAST && !refused() &&
+      filesActs().length === 1, msg());
+    check("the page now says every file is saved", /In SharePoint: 0 of 4 files\./.test(text("#ce .ce-body")), text("#ce .ce-body").slice(0, 400));
+
+    // The downloads: the PDF and the workbook of invoice 3102, each with the month and the invoice, saved as sent.
+    const saves = catchSaves();
+    try {
+      let n = fileCalls().length;
+      invButton("invoice_pdf", "3102").click();
+      await until(() => saves.saved.length === 1 && settled() && !$$("#ce button[data-ce-file]").some((b) => b.disabled));
+      let fc = lastFile(), s = saves.saved[0];
+      check("PDF asks the file op for the invoice's PDF with the month", fileCalls().length === n + 1 && sorted(fc.args) === sorted({ kind: "invoice_pdf", run: "Mar26", invoice: "3102" }), JSON.stringify(fc && fc.args));
+      check("it is saved under the function's name as application/pdf, byte for byte", s && s.name === fc.answer.file.name && /^[A-Za-z0-9_-]+\.pdf$/.test(s.name) && s.blob && s.blob.type === "application/pdf" &&
+        sameBytes(await bytesOf(s.blob), fromBase64(fc.answer.file.base64)) && s.inPage, JSON.stringify(s && { name: s.name, type: s.blob && s.blob.type }));
+      invButton("invoice_report", "3102").click();
+      await until(() => saves.saved.length === 2);
+      fc = lastFile(); s = saves.saved[1];
+      check("Workbook asks for the invoice's backing workbook and saves it as the workbook type", sorted(fc.args) === sorted({ kind: "invoice_report", run: "Mar26", invoice: "3102" }) &&
+        s && s.name === fc.answer.file.name && /\.xlsx$/.test(s.name) && s.blob && s.blob.type === WORKBOOK_TYPE, JSON.stringify(fc.args));
+      // A name outside the pattern is not saved.
+      window.__stub.fileAnswer = { ok: true, file: { name: "invoice.pdf.html", type: "application/pdf", base64: "JVBERg==" } };
+      invButton("invoice_pdf", "3101").click();
+      await until(() => refused() && settled());
+      delete window.__stub.fileAnswer;
+      check("a download whose name breaks the pattern is not saved", msg() === "Unexpected answer from the server." && saves.saved.length === 2, msg());
+    } finally { saves.stop(); }
+    check("no download asks for a page or sends an act", filesActs().length === 1 && acts().length === 1, JSON.stringify(acts().map((a) => a.action)));
+
+    // A refused round: the PDF of broker 7 cannot be made (409). The sentence shows and the page is drawn again, still
+    // with the form, but nothing is sent again.
+    window.__stub.invoiceBatches.Mar26 = 0;
+    window.__stub.refuseFiles = true;
+    follow("/invoices?run=Mar26");
+    await until(() => filesActs().length === 2 && refused() && settled());
+    await sleep(2000);
+    const refusedRound = filesActs()[1];
+    check("a refused round (409) shows its sentence", refusedRound && refusedRound.status === 409 && msg() === RENDER_REFUSED && refused(), msg());
+    check("the page drawn again still carries the form, and it is not submitted again", !!continueForm() && heading() === "Invoices: Mar26" && filesActs().length === 2,
+      filesActs().length + " rounds");
+    window.__stub.refuseFiles = false;
+
+    // A run whose files never finish: the form is submitted 40 times since the page was opened, then it stops and says so.
+    window.__stub.invoiceBatches.Mar26 = 0;
+    window.__stub.filesNeverDone = true;
+    const before = filesActs().length;
+    follow("/invoices?run=Mar26");
+    await until(() => filesActs().length - before >= 40 && settled() && msg().includes(STOPPED_SAVING), 1200);
+    await sleep(2000);
+    window.__stub.filesNeverDone = false;
+    check("a run that never finishes is submitted CONTINUE_MAX (40) times and no more", filesActs().length - before === 40, (filesActs().length - before) + " rounds");
+    check("then the page says it stopped, with the form still there to press", msg() === SAVED_MORE + " " + STOPPED_SAVING && !refused() && !!continueForm(), msg());
+    window.__stub.invoiceBatches.Mar26 = 1;
+
+    // Schedule send: its datetime-local box survives the sanitiser and Check sends the time as typed (a get form).
+    follow("/invoices?run=Mar26");
+    await until(() => heading() === "Invoices: Mar26" && !continueForm() && settled());
+    const schedule = link("/send-schedule?run=Mar26");
+    check("an invoiced run with every file saved offers Schedule send and Reopen", !!schedule && !!link("/run-reopen?run=Mar26"));
+    if (schedule) {
+      schedule.click();
+      await until(() => heading() === "Schedule send: Mar26");
+      const when = $('#ce input[name="send_at"]');
+      check("Schedule send opens under Invoices, with the datetime-local box kept", heading() === "Schedule send: Mar26" && current().item === "invoices" && when && when.type === "datetime-local" && when.required,
+        when && when.outerHTML);
+      if (when) {
+        when.value = "2026-11-20T10:00";
+        $$("#ce button").find((b) => b.textContent === "Check").click();
+        await until(() => JSON.stringify(lastCall().args.query) === '{"run":["Mar26"],"send_at":["2026-11-20T10:00"]}' && settled());
+        check("Check asks for the page with the time as typed, and writes nothing", lastCall().args.path === "/send-schedule" && heading() === "Schedule send: Mar26" && acts().length === before + 40,
+          JSON.stringify(lastCall().args));
+        const confirm = $$("#ce button").find((b) => b.textContent === "Confirm and schedule");
+        check("the checked time offers Confirm and schedule", !!confirm, text("#ce .ce-body").slice(0, 300));
+        if (confirm) {
+          const n = acts().length;
+          confirm.click();
+          await until(() => acts().length > n && heading() === "Invoices: Mar26" && settled());
+          const f = lastAct().args.fields;
+          check("Confirm and schedule posts schedule with the time and the pins the page showed, and goes to the Invoices page", lastAct().action === "schedule" &&
+            f.run[0] === "Mar26" && f.send_at[0] === "2026-11-20T10:00" && f.seen_emails[0] === "2" && f.seen_net[0] === "49.04" && !!f.seen_send_at[0] &&
+            msg() === "Send scheduled for 20/11/2026 10:00: 2 emails." && current().item === "invoices", msg() + " " + JSON.stringify(f));
+        }
+      }
+    }
+
+    // Reopen: its query box keeps name, rows and required, and the query is posted as typed.
+    follow("/run-reopen?run=Mar26");
+    await until(() => heading() === "Reopen Mar26 on a Finance query");
+    const box = $('#ce textarea[name="query_text"]');
+    check("Reopen's query box is drawn with name, rows and required only", box && box.getAttribute("rows") === "5" && box.required &&
+      [...box.attributes].map((a) => a.name).sort().join(",") === "name,required,rows", box && box.outerHTML);
+    if (box) {
+      box.value = "Finance query on " + HOSTILE;
+      const n = acts().length;
+      $$("#ce button").find((b) => b.textContent === "Reopen the run").click();
+      await until(() => acts().length > n && heading() === "Finalise Mar26" && settled());
+      check("Reopen posts the query as the reopen action and goes to the run's Finalise page", lastAct().action === "reopen" &&
+        sorted(lastAct().args.fields) === sorted({ run: ["Mar26"], query_text: ["Finance query on " + HOSTILE] }) && msg() === "Run Mar26 reopened. 2 invoices withdrawn." &&
+        current().item === "finalise" && !$("#ce img"), msg() + " " + JSON.stringify(lastAct().args));
+    }
+
+    // Apr26: the emails needing attention. The .eml downloads; Retry and It didn't go post their forms.
+    follow("/invoices?run=Apr26");
+    await until(() => heading() === "Invoices: Apr26" && settled());
+    await sleep(600);
+    check("a run with every file saved draws no continue form and sends nothing by itself", !continueForm() && filesActs().length === before + 40, String(filesActs().length));
+    const saves2 = catchSaves();
+    try {
+      invButton("invoice_eml", "4202").click();
+      await until(() => saves2.saved.length === 1);
+      const fc = lastFile(), s = saves2.saved[0];
+      check("Download asks the file op for the email with the month, and saves the .eml as message/rfc822", sorted(fc.args) === sorted({ kind: "invoice_eml", run: "Apr26", message: "4202" }) &&
+        s && s.name === fc.answer.file.name && /\.eml$/.test(s.name) && s.blob && s.blob.type === "message/rfc822" && sameBytes(await bytesOf(s.blob), fromBase64(fc.answer.file.base64)), JSON.stringify(fc.args));
+    } finally { saves2.stop(); }
+    let n = acts().length;
+    const retry = $$('#ce form[method="post"][action="/send-retry"] button')[0];
+    check("a failed email offers Retry", !!retry);
+    if (retry) {
+      retry.click();
+      await until(() => acts().length > n && msg() === "The email will be tried again at the next check." && settled());
+      check("Retry posts send_retry with the month and the email", lastAct().action === "send_retry" && sorted(lastAct().args.fields) === sorted({ run: ["Apr26"], message: ["4201"] }) &&
+        heading() === "Invoices: Apr26", JSON.stringify(lastAct().args));
+    }
+    n = acts().length;
+    const didnt = $$('#ce form[method="post"][action="/send-mark"] button').find((b) => b.textContent === "It didn't go");
+    check("an email of unknown outcome offers It went and It didn't go", !!didnt && $$('#ce form[method="post"][action="/send-mark"]').length === 2);
+    if (didnt) {
+      didnt.click();
+      await until(() => acts().length > n && msg() === "Marked." && settled());
+      check("It didn't go posts send_mark with went no", lastAct().action === "send_mark" && sorted(lastAct().args.fields) === sorted({ run: ["Apr26"], message: ["4202"], went: ["no"] }), JSON.stringify(lastAct().args));
+    }
+
+    // Generate: May26 is approved with no invoices. Generate invoices, Review and generate (a get form: the confirm
+    // panel as a page), then the press, which goes to the run's Invoices page.
+    follow("/invoices?run=May26");
+    await until(() => heading() === "Invoices: May26" && settled());
+    const gen = link("/invoice-generate?run=May26");
+    check("an approved run with no invoices offers Generate invoices", !!gen);
+    if (gen) {
+      gen.click();
+      await until(() => heading() === "Generate invoices: May26");
+      $$("#ce button").find((b) => b.textContent === "Review and generate").click();
+      await until(() => JSON.stringify(lastCall().args.query) === '{"run":["May26"],"confirm":["1"]}' && settled());
+      const press = $$("#ce button").find((b) => b.textContent === "Generate May26 invoices");
+      check("Review and generate asks for the confirm panel as a page, writing nothing", !!press && current().item === "invoices", text("#ce .ce-body").slice(0, 300));
+      if (press) {
+        n = acts().length;
+        press.click();
+        await until(() => acts().length > n && heading() === "Invoices: May26" && settled());
+        check("the press posts generate with the figures the panel showed, and goes to the run's Invoices page", lastAct().action === "generate" &&
+          lastAct().args.fields.run[0] === "May26" && /^\d+$/.test(lastAct().args.fields.seen_invoices[0]) && /^-?\d+\.\d{2}$/.test(lastAct().args.fields.seen_net[0]) &&
+          /^Invoices generated for May26: \d+\.$/.test(msg()), msg() + " " + JSON.stringify(lastAct().args));
+      }
+    }
+    check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
+  }
   async function ceapprove() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is the whole Monthly run", JSON.stringify(side) === JSON.stringify(MENU_RUN), JSON.stringify(side));
     if (q.get("notyet") !== "1") { await approving("fin.example@dyce-energy.co.uk"); return; }
     for (const id of ["finance", "finalise"]) {
       menu(id).click();
@@ -864,5 +1075,5 @@
     check("signing out stops the asks", jobCalls("/build-job", "42").length >= 2 && pageCalls().length === after && !$("#ce"), after + " then " + pageCalls().length);
   }
 
-  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
+  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : as === "ceinvoice" ? ceinvoice() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
 })();

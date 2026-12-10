@@ -130,7 +130,7 @@
 /* Deciding (piece 2): the Decision dropdown and its reason box in the Lines grid, the bulk bar, and
    the forms of the Decide, Set broker, Choose broker and Resolve pages and the Exceptions items.
    Every control is held (disabled by the page) while a save is on its way. */
-#ce button:disabled, #ce select:disabled, #ce input:disabled { opacity: 0.55; cursor: progress; }
+#ce button:disabled, #ce select:disabled, #ce input:disabled, #ce textarea:disabled { opacity: 0.55; cursor: progress; }
 #ce input[type="checkbox"] { accent-color: var(--brand-magenta); width: 18px; height: 18px; margin: 0; vertical-align: middle; }
 #ce .ce-decide { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 150px; }
 #ce .ce-decide select { font-size: 13px; padding: 5px 8px; }
