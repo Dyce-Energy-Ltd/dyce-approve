@@ -130,3 +130,49 @@ test("a Finance file answer that is not the function's shape is not saved", () =
   refuses({ ...ok, name: "" });
   assert.deepEqual([...F.fileFor(XLSX, "finance", ok).bytes], [0xef, 0xbb, 0xbf]);
 });
+
+// Piece 5: the three invoice downloads (the function's invoice-downloads.ts). Each answer is {name, type, base64}: the
+// stored PDF (application/pdf), the stored backing workbook (exports.ts WORKBOOK_TYPE) and the email as .eml
+// (message/rfc822), each saved as the bytes sent. The name must be letters, digits, _ or - and one of the three
+// extensions, the one of its kind; anything else is not saved. The bytes here are invented.
+const INVOICE_ANSWERS = {
+  invoice_pdf: { name: "EXAMPLEMar26.pdf", type: "application/pdf", base64: Buffer.from("%PDF-1.7 invented\n").toString("base64") },
+  invoice_report: { name: "EXAMPLEMar26.xlsx", type: SPINE_WORKBOOK_TYPE, base64: Buffer.from("PK invented").toString("base64") },
+  invoice_eml: { name: "EXAMPLEMar26.eml", type: "message/rfc822", base64: Buffer.from("Subject: invented\r\n\r\nx\r\n").toString("base64") },
+};
+
+test("the download name pattern is the ruling's", () => {
+  assert.equal(String(F.INVOICE_NAME), String(/^[A-Za-z0-9_-]{1,200}\.(pdf|xlsx|eml)$/));
+});
+
+test("each invoice download is saved as the bytes the function sent, under its own name and type", () => {
+  for (const [kind, answer] of Object.entries(INVOICE_ANSWERS)) {
+    const got = F.fileFor(XLSX, kind, answer);
+    assert.equal(got.name, answer.name, kind);
+    assert.equal(got.type, answer.type, kind);
+    assert.ok(got.bytes instanceof Uint8Array, kind);
+    assert.deepEqual([...got.bytes], [...Buffer.from(answer.base64, "base64")], kind);
+  }
+});
+
+test("an invoice download whose name breaks the pattern is not saved", () => {
+  const refuses = (kind, over) => assert.throws(() => F.fileFor(XLSX, kind, { ...INVOICE_ANSWERS[kind], ...over }), /Unexpected file answer/, kind + " " + JSON.stringify(over));
+  for (const kind of Object.keys(INVOICE_ANSWERS)) {
+    const ext = INVOICE_ANSWERS[kind].name.split(".")[1];
+    refuses(kind, { name: "../EXAMPLEMar26." + ext });
+    refuses(kind, { name: "EXAMPLE Mar26." + ext });
+    refuses(kind, { name: "EXAMPLEMar26." + ext + ".exe" });
+    refuses(kind, { name: "." + ext });
+    refuses(kind, { name: "a".repeat(201) + "." + ext });
+    refuses(kind, { name: "EXAMPLEMar26.csv" });
+    refuses(kind, { name: "EXAMPLEMar26.html" });
+    refuses(kind, { name: 12 });
+    refuses(kind, { type: "text/html" });
+    refuses(kind, { base64: "not base64!" });
+    assert.equal(F.fileFor(XLSX, kind, { ...INVOICE_ANSWERS[kind], name: "a".repeat(200) + "." + ext }).name.length, 201 + ext.length);
+  }
+  // Each kind keeps its own extension: a PDF answer named .eml is not saved, and so on.
+  refuses("invoice_pdf", { name: "EXAMPLEMar26.eml" });
+  refuses("invoice_report", { name: "EXAMPLEMar26.pdf" });
+  refuses("invoice_eml", { name: "EXAMPLEMar26.xlsx" });
+});

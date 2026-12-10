@@ -38,6 +38,12 @@
     ['<input type="checkbox" name="outcome" value="Yes" onclick=alert(1) onfocus=alert(1) autofocus>', '<input type="checkbox" name="outcome" value="Yes">'],
     ['<label for="x" onclick=alert(1)>Yes</label><br onmouseover=alert(1)>', "<label>Yes</label><br>"],
     ['<input type="password" name="p" value="s">', '<input name="p" value="s">'],
+    // The Commission Engine's Invoices pages (piece 5): Reopen's query box keeps only name, rows and required
+    // (no handler, no other attribute); Schedule send's datetime-local box is kept; date stays dropped.
+    ['<textarea name="query_text" rows="5" required onfocus=alert(1) autofocus cols="80" maxlength="9" form="x">a query</textarea>', '<textarea name="query_text" rows="5" required="">a query</textarea>'],
+    ['<textarea name="q" rows="5;x" ONFOCUS=alert(1)><img src=x onerror=alert(1)></textarea>', '<textarea name="q">&lt;img src=x onerror=alert(1)&gt;</textarea>'],
+    ['<input type="datetime-local" name="send_at" value="2026-04-20T09:00" required onchange=alert(1)>', '<input type="datetime-local" name="send_at" value="2026-04-20T09:00" required="">'],
+    ['<input type="date" name="d" value="2026-04-20">', '<input name="d" value="2026-04-20">'],
   ];
   const BANNED = new Set(["script", "style", "iframe", "object", "embed", "noscript"]);
   const SINGLE_SLASH = /^\/(?!\/)/;

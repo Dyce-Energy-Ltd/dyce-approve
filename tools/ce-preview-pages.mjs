@@ -30,7 +30,7 @@
 // from Topping up brokers to Finished, build 42 staying live, and load 7 from waiting for GitHub to
 // every load ended, its GitHub answers invented here (no request leaves Node).
 //
-// Piece 5 (Not paid): a sixth person, who can view and record Not paid (the stub's Nia Example), and the Admin Example
+// Not paid (its own piece): a sixth person, who can view and record Not paid (the stub's Nia Example), and the Admin Example
 // can too ("+notpaid" in "who"). May26, the approved run, carries invented decisions (a current one, one replaced, one
 // withdrawn) over the invented lines' ids as its Finance file; the Not paid and record pages are drawn over them, and
 // every record page they link to. CE_SAY gains the function's recorded, withdrawn and refusal sentences.
@@ -43,6 +43,16 @@
 // gate_findings), its confirm panel included. CE_FILES holds the file op's answers, made by the function's
 // own exports.ts over the same invented lines, for each month and both downloads; CE_SAY gains the
 // approving sentences and the pin each line's check must carry.
+//
+// Piece 5 (Invoices and sending): a seventh person, who can view and invoice (the stub's Ivy Example, an example.test
+// address), and the Admin Example can invoice too ("+invoice" in "who"). Mar26 (invoiced) and Apr26 (sent) carry two
+// invented invoices each, over the invented lines, their nets the Finance file's own for the same brokers, so no
+// mismatch shows. Mar26's Invoices page is drawn in two steps ("step"): one invoice's files still to save (the
+// continue form), then every file saved; the stub moves on a step for each saved round of invoice_files. Apr26 has a
+// finished send whose two emails need attention (one failed three times, one of unknown outcome). May26 (approved, no
+// invoices) has Generate and its confirm panel; Schedule send and Reopen are drawn for Mar26. The sending switches
+// hold commission-send's own only recipient, read from the function folder and never written here; every address the
+// pages show is invented. CE_SAY gains the piece's sentences.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -75,6 +85,12 @@ const { CHOOSE_OUTCOME_REFUSAL, NOTE_REQUIRED_REFUSAL } = await load('recompute.
 const { checkOutcome } = await load('billing.ts');
 const { approvedMessage, countsMovedRefusal } = await load('finalise.ts');
 const { npRecorded, npWithdrawn, NP_NO_REASON, NP_NO_LINES, NP_STALE } = await load('writes.ts');
+const { financeByBroker } = await load('exports.ts');
+const { pdfName, xlsxName } = await load('invoice-files.ts');
+const { generatedMessage, fileRenderRefusal, filesBatchMessage } = await load('invoicing-writes.ts');
+const sending = await load('sending.ts');
+const { NO_SUCH_INVOICE, NO_SUCH_EMAIL } = await load('invoice-downloads.ts');
+const { ONLY_RECIPIENT } = await import(pathToFileURL(join(folder, '..', 'commission-send', 'guard.ts')).href);
 const FIX = JSON.parse(readFileSync(join(folder, 'golden', 'fixtures.json'), 'utf8')).exceptions;
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -86,23 +102,31 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 // where viewing, deciding, building and approving all count as signed off (preview-stub.js ceSignedOff):
 // Lines and Exceptions open with view or decide, Finance checks with view or Finance check, Finalise with view
 // or Approve. Bea Example holds Build alone, so none of the three opens for her.
-// Piece 5 (Not paid): canRecordNotPaid (the tick, and the piece signed off, which the stub counts it as) and
+// Not paid: canRecordNotPaid (the tick, and the piece signed off, which the stub counts it as) and
 // canOpenNotPaid (View or the tick) for each person; only Admin Example and Nia Example hold the tick.
+// Piece 5: canInvoice and canOpenInvoices (the Invoices tick, the invoicing piece counted as signed off); only Admin
+// Example and Ivy Example hold the tick.
 const NO_NP = { canRecordNotPaid: false, canOpenNotPaid: false };
+const NO_INVOICE = { canInvoice: false, canOpenInvoices: false };
+const INVOICE = { canInvoice: true, canOpenInvoices: true };
 const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: false };
 const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
 const OPENS_ALL = { canView: true, canOpenFinance: true, canOpenFinalise: true };
 const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL,
-  canRecordNotPaid: true, canOpenNotPaid: true };
-const PEOPLE = [['decide+build+approve+notpaid', ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
-    ...NO_APPROVING, ...NO_NP, canView: true, canOpenFinance: false, canOpenFinalise: false }],
-  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL, canOpenNotPaid: true, canRecordNotPaid: false }],
+  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE };
+const ADMIN_WHO = 'decide+build+approve+notpaid+invoice';
+const PEOPLE = [[ADMIN_WHO, ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
+    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, canView: true, canOpenFinance: false, canOpenFinalise: false }],
+  ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL, canOpenNotPaid: true, canRecordNotPaid: false,
+    ...NO_INVOICE }],
   ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING,
-    ...NO_NP, canView: false, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_NP, ...NO_INVOICE, canView: false, canOpenFinance: false, canOpenFinalise: false }],
   ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE }],
   ['view+notpaid', { email: 'nia.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: true }]];
+    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE }],
+  ['view+invoice', { email: 'ivy.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
+    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -262,7 +286,7 @@ const db = {
   gateCounts: async (runId) => (RUNS.some((r) => r.run_id === runId) ? { undecided_maybe: 0, blocking: 0 } : null),
   brokerNames: async (ids) => new Map(LINES.filter((l) => ids.includes(l.effective_broker_id)).map((l) => [l.effective_broker_id, l.effective_broker_name])),
   finaliseLookups: async () => ({ labels: [], exceptions: [], brokerKeys: new Map(), lineIds: [] }),
-  exportLines: async (runId) => (runId === JUNE || runId === MAY ? LINES.slice().sort((a, b) =>
+  exportLines: async (runId) => (runId === JUNE || runId === MAY || runId === MAR || runId === APR ? LINES.slice().sort((a, b) =>
     (a.source < b.source ? -1 : a.source > b.source ? 1 : a.line_ref < b.line_ref ? -1 : a.line_ref > b.line_ref ? 1 : 0))
     .map((l) => ({ contract_id: l.contract_id, mpxn: l.mpxn, customer_name: l.customer_name, account_number: l.account_number,
       contract_start: l.contract_start, contract_end: l.contract_end, usage_kwh_in_month: l.usage_kwh_in_month,
@@ -270,13 +294,28 @@ const db = {
       uplift_ur_ppkwh: l.uplift_ur_ppkwh, uplift_sc_ppday: l.uplift_sc_ppday, fuel: l.fuel, flags: l.flags, source: l.source,
       broker_due_gbp: l.broker_due_gbp, rule_pay: l.rule_pay, rule_comments: l.rule_comments, decided_pay: l.decided_pay,
       decided_by: l.decided_by, decided_at: l.decided_at, effective_broker_id: l.effective_broker_id })) : []),
-  currentInvoices: async () => [],
-  // Not paid (piece 5): May26, the approved run, has the invented decisions below, over the invented lines' ids as its
+  // The current (not withdrawn) invented invoices, as db.ts reads them: broker_id and net_gbp only, so the Finance file
+  // of a run with invoices (Mar26 invoiced, Apr26 sent) is checked against invoices that match it.
+  currentInvoices: async (runId) => (INVOICES[runId] ?? []).filter((i) => !i.withdrawn_at)
+    .map((i) => ({ broker_id: Number(i.broker_id), net_gbp: String(i.net_gbp) })),
+  // Not paid (its own piece): May26, the approved run, has the invented decisions below, over the invented lines' ids as its
   // Finance file; no other run has any, so no other page changes.
   notPaid: async (runId) => copy(runId === MAY ? NOT_PAID : []),
   notPaidLines: async () => new Map(),
   financeFileLines: async (runId) => (runId === MAY ? LINES.filter((l) => l.effective_broker_id !== null)
     .map((l) => ({ line_id: l.line_id, effective_broker_id: l.effective_broker_id, amount_gbp: l.broker_due_gbp })) : []),
+  // Invoices and sending (piece 5): Mar26's and Apr26's invented invoices, their files (Mar26's by step), Apr26's send
+  // and its emails, the invented billing records and Dyce details that Generate reads for May26, and the switches.
+  invoicesOf: async (runId) => copy(INVOICES[runId] ?? []),
+  invoiceFileStatus: async (runId) => copy(runId === MAR ? MAR_FILES[marStep] : runId === APR ? APR_FILES : []),
+  sendSchedules: async (runId) => copy(runId === APR ? [APR_SCHEDULE] : []),
+  sendMessages: async (runId) => copy(runId === APR ? APR_MESSAGES : []),
+  runReopens: async () => [],
+  invoiceBilling: async (ids) => new Map(ids.map((id) => [id, { invoice_ref_prefix: `EX${id}`, sage_account_ref: null, vat_registered: false,
+    vat_number: null, vat_rate: '0.00' }])),
+  dyceDetails: async () => ({ dyce_address: 'Example House, 1 Example Street, Exampletown EX1 1EX', dyce_vat_number: 'GB000000000' }),
+  sendControl: async () => ({ mode: 'live', deliver_to_brokers: false, only_recipient: ONLY_RECIPIENT }),
+  commissionEmails: async (ids) => new Map(ids.map((id) => [id, `broker${id}@example.test`])),
   loadUpdate: async (id, loads, finished, message) => {
     const j = LOAD_JOBS[id];
     if (loads !== null) j.loads = copy(loads);
@@ -303,6 +342,46 @@ const NOT_PAID = [
     recorded_by: 'phil@example.test', recorded_at: '2026-06-07T11:00:00.000Z', current: false, lines: [] },
 ];
 const DELTAS = { 505: '12000.000000', 507: '1000.000000', 512: '1100.000000' };
+
+// ---- invoices and sending (piece 5): two invented invoices on Mar26 (invoiced) and on Apr26 (sent), for the two brokers
+// with payable lines, each net the Finance file's own total for the broker (financeByBroker over the same lines).
+const MAR = '44444444-4444-4444-8444-444444444444';
+const APR = '33333333-3333-4333-8333-333333333333';
+const RUN_OF = (id) => RUNS.find((r) => r.run_id === id);
+const NAMES = new Map(LINES.filter((l) => l.effective_broker_id !== null).map((l) => [l.effective_broker_id, l.effective_broker_name]));
+const invoice = (runId, invoiceId, brokerId, ref, invoiceDate, due) => {
+  const net = financeByBroker(LINES, RUN_OF(runId).consumption_month, NAMES).get(brokerId);
+  return { invoice_id: invoiceId, run_id: runId, broker_id: brokerId, invoice_ref: ref, invoice_date: invoiceDate, due_date: due,
+    description: 'Invented-Usage', net_gbp: net, vat_rate: '0.00', vat_gbp: '0.00', total_gbp: net,
+    line_count: LINES.filter((l) => l.effective_broker_id === brokerId).length, broker_name: NAMES.get(brokerId),
+    sage_account_ref: null, vat_registered: false, vat_number: null, dyce_address: 'Example House, 1 Example Street, Exampletown EX1 1EX',
+    dyce_vat_number: 'GB000000000', payment_terms_days: 30, generated_by: 'phil@example.test', generated_at: '2026-11-02T09:00:00.000Z',
+    withdrawn_at: null, withdrawn_by: null, reopen_id: null };
+};
+const INVOICES = {
+  [MAR]: [invoice(MAR, '3101', 12, 'EX12Mar26', '2026-11-02', '2026-11-30'), invoice(MAR, '3102', 31, 'EX31Mar26', '2026-11-02', '2026-11-30')],
+  [APR]: [invoice(APR, '3201', 12, 'EX12Apr26', '2026-10-01', '2026-10-30'), invoice(APR, '3202', 31, 'EX31Apr26', '2026-10-01', '2026-10-30')],
+};
+const fileRow = (inv, kind, uploaded) => ({ file_id: `${inv.invoice_id}${kind === 'invoice' ? 1 : 2}`, invoice_id: inv.invoice_id, kind,
+  folder: kind === 'invoice' ? 'Invoices' : 'Reports', file_name: kind === 'invoice' ? pdfName(inv.invoice_ref) : xlsxName(inv.invoice_ref),
+  content_type: kind === 'invoice' ? 'application/pdf' : WORKBOOK, created_at: '2026-11-02T09:05:00.000Z',
+  uploaded_at: uploaded ? '2026-11-02T09:20:00.000Z' : null, sharepoint_url: null, upload_error: null, upload_attempted_at: null });
+const WORKBOOK = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const bothFiles = (inv, uploaded) => [fileRow(inv, 'invoice', uploaded), fileRow(inv, 'report', uploaded)];
+// Mar26 by step: invoice 3101's files saved and 3102's not (the continue form), then both saved, none yet in SharePoint.
+const MAR_FILES = [bothFiles(INVOICES[MAR][0], false), [...bothFiles(INVOICES[MAR][0], false), ...bothFiles(INVOICES[MAR][1], false)]];
+let marStep = 0;
+const APR_FILES = INVOICES[APR].flatMap((i) => bothFiles(i, true));
+const APR_SCHEDULE = { schedule_id: '4100', run_id: APR, send_at: '2026-10-03T08:00:00.000Z', scheduled_by: 'phil@example.test',
+  scheduled_at: '2026-10-02T15:00:00.000Z', cancelled_by: null, cancelled_at: null, finished_at: '2026-10-03T08:30:00.000Z' };
+const message = (id, inv, status, attempts, lastError) => ({ message_id: id, schedule_id: '4100', invoice_id: inv.invoice_id,
+  broker_id: inv.broker_id, from_address: 'commissions@example.test', subject: 'Invented subject', intended_to: `broker${inv.broker_id}@example.test`,
+  intended_cc: [], actual_to: 'phil@example.test', actual_cc: [], status, attempts, next_attempt_at: null, last_error: lastError,
+  sending_started_at: '2026-10-03T08:00:05.000Z', sent_at: null, resolved_by: null, resolved_at: null, created_at: '2026-10-02T15:00:00.000Z',
+  invoice_ref: inv.invoice_ref });
+// Apr26's emails: 4201 failed three times (Retry), 4202 of unknown outcome (It went, It didn't go).
+const APR_MESSAGES = [message('4201', INVOICES[APR][0], 'failed', 3, 'Invented refusal from the mail service.'),
+  message('4202', INVOICES[APR][1], 'unknown', 1, null)];
 const LINE_503_CHECKS = [{ check_id: '8001', check_type: 'recompute', outcome: 'queried', reported_value: '18.520000',
   recomputed_value: '18.517500', variance: '0.002500', note: 'Asked Yu for the July statement.', checked_by: 'fin.example@dyce-energy.co.uk',
   checked_at: '2026-11-12T09:30:00.000000Z' }];
@@ -360,6 +439,11 @@ const REQUESTS = [
   ['/finalise', { run: ['May26'] }],
   ['/not-paid', {}], ['/not-paid', { run: ['June26'] }], ['/not-paid', { run: ['May26'] }],
   ['/not-paid-record', { run: ['May26'] }], ['/not-paid-record', { run: ['June26'] }],
+  ['/finalise', { run: ['Mar26'] }],
+  ['/invoices', {}], ['/invoices', { run: ['May26'] }], ['/invoices', { run: ['Apr26'] }],
+  ['/invoice-generate', { run: ['May26'] }], ['/invoice-generate', { run: ['May26'], confirm: ['1'] }],
+  ['/send-schedule', { run: ['Mar26'] }], ['/send-schedule', { run: ['Mar26'], send_at: ['2026-11-20T10:00'] }],
+  ['/run-reopen', { run: ['Mar26'] }],
 ];
 
 // A request's query from an address's or a form's pairs, every value kept.
@@ -396,8 +480,8 @@ function keep(path, query, answer, step) {
 }
 // A page for the four people: one entry when they all see the same, else one for each page seen,
 // listing who sees it.
-async function both(path, query) {
-  const key = path + JSON.stringify(query);
+async function both(path, query, step) {
+  const key = path + JSON.stringify(query) + (step === undefined ? '' : `#${step}`);
   if (asked.has(key)) return null;
   asked.add(key);
   const seen = [];
@@ -406,8 +490,8 @@ async function both(path, query) {
     const same = seen.find((x) => x.page.html === page.html && x.page.error === page.error && x.page.status === page.status);
     if (same) same.who.push(label); else seen.push({ page, who: [label] });
   }
-  if (seen.length === 1) keep(path, query, seen[0].page);
-  else for (const x of seen) keep(path, query, { ...x.page, who: x.who });
+  if (seen.length === 1) keep(path, query, seen[0].page, step);
+  else for (const x of seen) keep(path, query, { ...x.page, who: x.who }, step);
   return seen[0].page;
 }
 
@@ -416,6 +500,10 @@ for (const [path, query] of REQUESTS) {
   const page = await both(path, query);
   if (page && page.html) drawn.push(page.html);
 }
+
+// Invoices: Mar26's page in its two steps (files still to save, then every file saved).
+for (marStep = 0; marStep < MAR_FILES.length; marStep++) await both('/invoices', { run: ['Mar26'] }, marStep);
+marStep = MAR_FILES.length - 1;
 
 // Not paid: every record page the drawn Not paid pages link to (a broker's lines, a decision replaced), and the pages
 // those link to, for the people who can record (the others are refused, which is kept too).
@@ -484,7 +572,7 @@ for (loadStep = 0; loadStep < 3; loadStep++) {
 // Approving: each line's check form, at the address the Check links on the grid give, for the person who
 // can check; line 503's in two steps, its decision moved to 7005 between them.
 const finance = answers.find((a) => a.requests.some((r) => r.path === '/finance' && JSON.stringify(r.query) === '{}') &&
-  (a.who ?? []).includes('decide+build+approve+notpaid'));
+  (a.who ?? []).includes(ADMIN_WHO));
 for (const m of (finance?.html ?? '').matchAll(/href="(\/finance-check\?[^"]*)"/g)) {
   const u = new URL(unesc(m[1]), 'https://ce.invalid');
   const query = queryOf(u.searchParams);
@@ -535,11 +623,21 @@ const SAY = {
   approved: approvedMessage('June26', '{email}'),
   npNoReason: NP_NO_REASON, npNoLines: NP_NO_LINES, npStale: NP_STALE,
   npRecorded: npRecorded('{broker}', 1, '{money}'), npWithdrawn: npWithdrawn('{broker}'),
+  generated: generatedMessage('{token}', '{count}'),
+  filesSaved: filesBatchMessage(1, 0), filesSavedMore: filesBatchMessage(1, 1), fileRender: fileRenderRefusal(31),
+  scheduled: sending.scheduledMessage('2026-11-20T10:00:00.000Z', 2), nothingToCancel: sending.NOTHING_TO_CANCEL_REFUSAL,
+  reopened: sending.reopenedMessage('{token}', 2), blankQuery: sending.BLANK_QUERY_REFUSAL,
+  retried: sending.RETRIED_MESSAGE, retryNotFailed: sending.RETRY_NOT_FAILED_REFUSAL,
+  marked: sending.MARKED_MESSAGE, markAnswer: sending.MARK_ANSWER_REFUSAL, markNotUnknown: sending.MARK_NOT_UNKNOWN_REFUSAL,
+  noSuchInvoice: NO_SUCH_INVOICE, noSuchEmail: NO_SUCH_EMAIL,
 };
 
 // ASCII only, and no "</" or "<!", so the stub is safe inside the page's <script>.
 const safe = (v) => JSON.stringify(v).replace(/[^\x00-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
   .replaceAll('</', '<\\/').replaceAll('<!', '<\\u0021');
+// No real address leaves this file: commission-send's only recipient is held in memory for the switches alone.
+const written = JSON.stringify([answers, SAY, FILES]);
+if (written.toLowerCase().includes(String(ONLY_RECIPIENT).toLowerCase())) throw new Error('A drawn page names the only recipient.');
 const lines = answers.map((a) => '    ' + safe(a) + ',');
 const fileLines = Object.entries(FILES).map(([k, v]) => `    ${safe(k)}: ${safe(v)}`);
 const sayLines = Object.entries(SAY).map(([k, v]) => `    ${k}: ${safe(v)}`);
