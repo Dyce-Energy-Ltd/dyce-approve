@@ -69,7 +69,7 @@
     "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job",
     "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record", "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen"];
   const REFUSAL = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
-  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away.";
+  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away.";
   const NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
   const WORKBOOK_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FILE_NOTE = "Both exports are of the whole run, not of the filter on screen, and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
@@ -978,6 +978,23 @@
           /^Invoices generated for May26: \d+\.$/.test(msg()), msg() + " " + JSON.stringify(lastAct().args));
       }
     }
+    // A download pressed while the next round waits (the 300 ms after Mar26 draws its continue form), its answer held
+    // back 1.2 s: the round waits for the answer, so the file is saved and the round is still sent, once, after it.
+    window.__stub.invoiceBatches.Mar26 = 0;
+    window.__stub.delay.file = 1200;
+    const saves3 = catchSaves();
+    try {
+      const f0 = filesActs().length, d0 = fileCalls().length;
+      follow("/invoices?run=Mar26");
+      await until(() => heading() === "Invoices: Mar26" && !!continueForm() && settled() && invButton("invoice_pdf", "3101"));
+      invButton("invoice_pdf", "3101").click();
+      await until(() => saves3.saved.length === 1 && filesActs().length === f0 + 1 && msg() === SAVED_LAST && settled(), 120);
+      await sleep(800);
+      const dl = fileCalls()[d0], round = filesActs()[f0];
+      check("a download pressed while a round waits is saved, and the round is sent once, after the download's answer", saves3.saved.length === 1 &&
+        fileCalls().length === d0 + 1 && dl.args.invoice === "3101" && filesActs().length === f0 + 1 && round.at >= dl.at + 1150 &&
+        msg() === SAVED_LAST && !continueForm(), JSON.stringify({ saved: saves3.saved.length, files: fileCalls().length - d0, rounds: filesActs().length - f0, gap: round && dl && round.at - dl.at, msg: msg() }));
+    } finally { saves3.stop(); delete window.__stub.delay.file; window.__stub.invoiceBatches.Mar26 = 1; }
     check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
   }
   async function ceapprove() {

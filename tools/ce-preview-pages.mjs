@@ -294,8 +294,11 @@ const db = {
       uplift_ur_ppkwh: l.uplift_ur_ppkwh, uplift_sc_ppday: l.uplift_sc_ppday, fuel: l.fuel, flags: l.flags, source: l.source,
       broker_due_gbp: l.broker_due_gbp, rule_pay: l.rule_pay, rule_comments: l.rule_comments, decided_pay: l.decided_pay,
       decided_by: l.decided_by, decided_at: l.decided_at, effective_broker_id: l.effective_broker_id })) : []),
-  currentInvoices: async () => [],
-  // Not paid (piece 5): May26, the approved run, has the invented decisions below, over the invented lines' ids as its
+  // The current (not withdrawn) invented invoices, as db.ts reads them: broker_id and net_gbp only, so the Finance file
+  // of a run with invoices (Mar26 invoiced, Apr26 sent) is checked against invoices that match it.
+  currentInvoices: async (runId) => (INVOICES[runId] ?? []).filter((i) => !i.withdrawn_at)
+    .map((i) => ({ broker_id: Number(i.broker_id), net_gbp: String(i.net_gbp) })),
+  // Not paid (its own piece): May26, the approved run, has the invented decisions below, over the invented lines' ids as its
   // Finance file; no other run has any, so no other page changes.
   notPaid: async (runId) => copy(runId === MAY ? NOT_PAID : []),
   notPaidLines: async () => new Map(),

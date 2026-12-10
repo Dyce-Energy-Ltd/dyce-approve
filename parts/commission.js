@@ -99,6 +99,9 @@
     // Piece 5: the rounds of Save the remaining files sent by this page since the page was opened, and whether the
     // submit on its way is one of them.
     let rounds = 0, pressing = false;
+    // Piece 5: the downloads on their way. A round of Save the remaining files waits while one is, since its move
+    // would drop the download's answer (still(n)) after "Preparing the file…" was shown.
+    let fetching = 0;
 
     // ---------- the function. A signedOut answer ends the session as api() does.
     async function call(op, fields) {
@@ -158,7 +161,7 @@
       const msg = el("div", { class: "msg", role: "status", "aria-live": "polite", hidden: true });
       const body = el("section", { class: "ce-body" });
       const r = el("div", { id: "ce" }, el("h1", {}, "Commission ", el("em", { text: "Engine" })), msg, body,
-        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away." }));
+        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away." }));
       parts = { msg, body };
       r.addEventListener("click", onClick);
       r.addEventListener("auxclick", (e) => { const a = e.target.closest("a"); if (a && body.contains(a)) e.preventDefault(); });
@@ -404,19 +407,22 @@
     const STOPPED_SAVING = "This page stopped saving the files by itself after 40 rounds. Press Save the remaining files to go on.";
     // After a page draws: its data-ce-continue form submitted once more, CONTINUE_AFTER later, through onSubmit and
     // act() as a press would be. Not after a refused or unanswered round (after.refused), not while the message line
-    // shows an error, and not past CONTINUE_MAX rounds since the page was opened.
+    // shows an error, and not past CONTINUE_MAX rounds since the page was opened. While a download is on its way the
+    // round waits, CONTINUE_AFTER at a time, until its answer is in.
     function keepSaving(after) {
       const f = parts.body.querySelector("form[data-ce-continue]");
       if (!f || (after && after.refused) || parts.msg.classList.contains("refused")) return;
       if (rounds >= CONTINUE_MAX) { say(parts.msg, [parts.msg.textContent, STOPPED_SAVING].filter(Boolean).join(" ")); return; }
       const n = ceGen;
-      saving = setTimeout(() => {
+      const press = () => {
         saving = null;
         if (!still(n) || !f.isConnected) return;
+        if (fetching > 0) { saving = setTimeout(press, CONTINUE_AFTER); return; }
         rounds++;
         pressing = true;
         try { f.requestSubmit(); } finally { pressing = false; }
-      }, CONTINUE_AFTER);
+      };
+      saving = setTimeout(press, CONTINUE_AFTER);
     }
 
     // ---------- the downloads on Lines (piece 4)
@@ -471,6 +477,7 @@
       const buttons = [...parts.body.querySelectorAll("button[data-ce-file]")];
       for (const x of buttons) x.disabled = true;
       say(parts.msg, "Preparing the file…");
+      fetching++;
       try {
         const r = await call("file", fields);
         if (!still(n)) return;
@@ -480,7 +487,10 @@
         say(parts.msg, "");
       } catch (err) {
         if (still(n) && !(err && err.signedOut)) say(parts.msg, explain(err), true);
-      } finally { if (still(n)) for (const x of buttons) x.disabled = false; }
+      } finally {
+        fetching--;
+        if (still(n)) for (const x of buttons) x.disabled = false;
+      }
     }
 
     // ---------- links, forms and the Broker list's search

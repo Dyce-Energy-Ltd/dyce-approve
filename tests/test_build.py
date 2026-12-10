@@ -804,7 +804,7 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('{ id: "finalise", label: "Finalise", group: "Monthly run", need: [CE_VIEW, CE_APPROVE],\n'
                       '                desc: "Shows whether the run can be approved, what is blocking it and where each item is '
                       'fixed, and approves it when nothing is." },', page)
-        # Not paid (piece 5): opens with View or Not paid, directly after Finalise.
+        # Not paid (its own piece): opens with View or Not paid, directly after Finalise.
         self.assertIn('const CE_NOT_PAID = "commission.not_paid";', page)
         self.assertIn('{ id: "not_paid", label: "Not paid", group: "Monthly run", need: [CE_VIEW, CE_NOT_PAID],\n'
                       '                desc: "Decisions not to pay a broker or lines on an approved run, and why." },', page)
@@ -863,8 +863,12 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('not_paid: "/not-paid", invoices: "/invoices" };', js)
         for post_only in ("/invoice-files", "/send-cancel", "/send-retry", "/send-mark"):
             self.assertNotIn('"%s",' % post_only, js[js.index("const PAGES"):js.index("const ACT")])
-        # No comment calls Not paid piece 5: it is its own piece, and Invoices is piece 5.
-        self.assertNotIn("Piece 5 (Not paid)", js)
+        # No comment calls Not paid piece 5: it is its own piece, and Invoices is piece 5. Checked in either order and
+        # any case over the module, the page generator and the stub it writes into.
+        for path in (ROOT / "parts" / "commission.js", ROOT / "tools" / "ce-preview-pages.mjs",
+                     ROOT / "tools" / "preview-stub.js"):
+            self.assertIsNone(re.search(r"not paid \(piece 5\)|piece 5 \(not paid\)",
+                                        path.read_text(encoding="utf-8"), re.IGNORECASE), path.name)
         # Auto-continue: a page carrying a data-ce-continue form has it submitted once more 300 ms after it draws,
         # through the same act path (the one fetch), never after a refusal or a page showing an error, and at most
         # CONTINUE_MAX rounds since the page was opened.
@@ -874,6 +878,10 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn("if (!f || (after && after.refused) || parts.msg.classList.contains(\"refused\")) return;", js)
         self.assertIn("if (rounds >= CONTINUE_MAX)", js)
         self.assertIn("f.requestSubmit();", js)
+        # A round waits while a download is on its way, so the download's answer is not dropped by the round's move.
+        self.assertIn("if (fetching > 0) { saving = setTimeout(press, CONTINUE_AFTER); return; }", js)
+        self.assertIn("      fetching++;\n      try {\n        const r = await call(\"file\", fields);", js)
+        self.assertIn("      } finally {\n        fetching--;", js)
         self.assertIn("if (!res.ok || !j.ok) throw", js)
         # The three invoice downloads send invoice or message from the button, through the same file op.
         self.assertIn('const FILE_ID = { invoice_pdf: "invoice", invoice_report: "invoice", invoice_eml: "message" };', js)
@@ -931,7 +939,9 @@ class CommittedPagesTests(unittest.TestCase):
         # Controls are held by the DOM while a call is on its way (the sanitiser drops a disabled attribute).
         self.assertIn("c.disabled = true", js)
         # The footer says what is written, and no longer that nothing changes.
-        self.assertIn("Decisions, uplifts, brokers, resolutions, finance checks and approvals you save here are written to dyce-prod straight away.", js)
+        self.assertIn("Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and "
+                      "their files, send schedules and cancellations, reopens, retries and email outcomes you save here are "
+                      "written to dyce-prod straight away.", js)
         self.assertNotIn("Nothing on these pages changes", js)
         self.assertIn("body.append(dvSanitise(", js)
         self.assertIn("signal: AbortSignal.timeout(30000)", js)
@@ -1028,6 +1038,19 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('"/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE]', stub)
         self.assertIn('finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE', stub)
         self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true, invoicing: true };", stub)
+        # Apr26 is sent with invoices that match its Finance file (currentInvoices is the invented invoices'), so its
+        # Finance file is a file, not the disagreement refusal; Mar26's is refused only for its usage month, as before.
+        files = {}
+        for key in ("finance|Apr26", "finance|Mar26", "finance|May26"):
+            m = re.search(r'^\s*"%s": (\{.*\}),?$' % re.escape(key), stub, re.M)
+            self.assertIsNotNone(m, key)
+            files[key] = json.loads(m.group(1))
+        self.assertEqual(files["finance|Apr26"]["status"], 200, files["finance|Apr26"].get("error"))
+        self.assertRegex(files["finance|Apr26"]["file"]["name"], r"^Commission_To_Pay_Finance_Apr26_approved_\d{8}\.csv$")
+        self.assertEqual(files["finance|May26"]["status"], 200)
+        self.assertEqual(files["finance|Mar26"]["status"], 409)
+        self.assertIn("usage month", files["finance|Mar26"]["error"])
+        self.assertNotIn("differ from their stored invoices", stub)
         self.assertIn('var CE_NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";', stub)
         self.assertIn("  var CE_FILES = {", block)
 
