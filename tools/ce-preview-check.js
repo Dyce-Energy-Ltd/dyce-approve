@@ -59,7 +59,8 @@
 // A page carrying the function's data-ce-continue form (files still to save) has it submitted once more 300 ms
 // after it draws, and the next page, with no such form, stops it; a refused round (409, the PDF that cannot be
 // made) shows its sentence and is not sent again, though the page drawn again still carries the form; a run whose
-// files never finish stops after CONTINUE_MAX (40) rounds and says so. The PDF, workbook and .eml buttons send the
+// files never finish stops after CONTINUE_MAX (40) rounds and says so; a download refused while a round waits for it
+// stops the round, so its sentence stays. The PDF, workbook and .eml buttons send the
 // month and the invoice or the email to the file op and save the bytes under the function's name; a name outside
 // the pattern is not saved. Retry and It didn't go post their forms; Schedule send's datetime-local box and
 // Reopen's query box survive the sanitiser and post as the browser reads them; Generate goes through its confirm
@@ -876,6 +877,22 @@
     window.__stub.filesNeverDone = false;
     check("a run that never finishes is submitted CONTINUE_MAX (40) times and no more", filesActs().length - before === 40, (filesActs().length - before) + " rounds");
     check("then the page says it stopped, with the form still there to press", msg() === SAVED_MORE + " " + STOPPED_SAVING && !refused() && !!continueForm(), msg());
+
+    // A download refused while the round waits for it (final review, item 5): the round, which waits while a download
+    // is on its way, then stops instead of submitting, so the refusal's sentence is not overwritten by the next page.
+    window.__stub.invoiceBatches.Mar26 = 0;
+    window.__stub.delay.file = 1500;
+    const waitedFrom = filesActs().length;
+    follow("/invoices?run=Mar26");
+    await until(() => heading() === "Invoices: Mar26" && continueForm() && invButton("invoice_pdf", "3102") && settled());
+    const gone = invButton("invoice_pdf", "3102");
+    gone.setAttribute("data-invoice", "9999");
+    gone.click();
+    await until(() => refused() && settled() && !$$("#ce button[data-ce-file]").some((b) => b.disabled), 120);
+    await sleep(1500);
+    delete window.__stub.delay.file;
+    check("a download refused while a round waits keeps its sentence, and the round is not submitted", filesActs().length === waitedFrom &&
+      refused() && msg() !== SAVED_LAST && !!continueForm(), (filesActs().length - waitedFrom) + " rounds; " + msg());
     window.__stub.invoiceBatches.Mar26 = 1;
 
     // Schedule send: its datetime-local box survives the sanitiser and Check sends the time as typed (a get form).

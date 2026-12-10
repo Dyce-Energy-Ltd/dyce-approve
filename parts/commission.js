@@ -408,7 +408,7 @@
     // After a page draws: its data-ce-continue form submitted once more, CONTINUE_AFTER later, through onSubmit and
     // act() as a press would be. Not after a refused or unanswered round (after.refused), not while the message line
     // shows an error, and not past CONTINUE_MAX rounds since the page was opened. While a download is on its way the
-    // round waits, CONTINUE_AFTER at a time, until its answer is in.
+    // round waits, CONTINUE_AFTER at a time, until its answer is in, and does not submit if that answer was a refusal.
     function keepSaving(after) {
       const f = parts.body.querySelector("form[data-ce-continue]");
       if (!f || (after && after.refused) || parts.msg.classList.contains("refused")) return;
@@ -418,6 +418,8 @@
         saving = null;
         if (!still(n) || !f.isConnected) return;
         if (fetching > 0) { saving = setTimeout(press, CONTINUE_AFTER); return; }
+        // A download refused while this round waited: its sentence stays, as after a refused round.
+        if (parts.msg.classList.contains("refused")) return;
         rounds++;
         pressing = true;
         try { f.requestSubmit(); } finally { pressing = false; }
