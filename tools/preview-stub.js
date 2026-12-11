@@ -17,7 +17,7 @@
 // Approve and Finance file, with approving counted as signed off; ?as=cenotpaid is Nia Example, Commission Engine View and Not paid,
 // with Not paid counted as signed off; ?as=ceinvoice is Ivy Example (an example.test address), Commission Engine View and
 // Invoices, with invoicing counted as signed off; add &notyet=1 for approving not yet
-// signed off, so the function refuses each approving page, act and download with its not-yet sentence), ?as=jfview (Jem Example, Billing Readiness View only), ?as=none (an address with no access: "start" answers as for anyone,
+// signed off, so the function refuses each approving page, act and download with its not-yet sentence), ?as=jfview (Jem Example, Billing Readiness View only), ?as=mrsend (Mia Example, Meter Reads Send only), ?as=none (an address with no access: "start" answers as for anyone,
 // "finish" refuses). Admin Example is the Dashboard Pool's
 // decider, as Phil Brook is in the database.
 // Any 8-digit code signs in, except 00000000, which gets the wrong-code sentence.
@@ -96,6 +96,10 @@
 // window.__stub.filesNeverDone set it is answered but nothing moves on, so the page keeps its continue form. The other
 // invoicing acts answer with the function's sentences and write nothing. The file op answers the three invoice
 // kinds from CE_INVOICE_FILES: invented bytes under the function's names and types.
+// Meter Reads' answers (mr_check, mr_send, mr_recent, mr_batch, mr_view) check and group the rows as the
+// database does, over invented customers only; while the redirect is on (the default) every email goes to
+// redirect.example@dyce-energy.co.uk, and ?mrredirect=off lifts it. window.__stub.mrFailNext = true refuses the
+// next mr_send before anything is made, so a retry with the same reference can be tested.
 // window.__stub.calls records when each request was made (at, from performance.now() where there is one).
 // DEMO MODE (build.py --demo): the build puts "window.__DEMO__ = true;" before this file. The page then
 // signs in as Demo Example (all four Pricing ticks, no sign-in screen), opens Pricing > Supplier files,
@@ -130,6 +134,7 @@
     dpfenter: "eli.example@dyce-energy.co.uk",
     dpfsign: "carl.example@dyce-energy.co.uk",
     jfview: "jem.example@dyce-energy.co.uk",
+    mrsend: "mia.example@dyce-energy.co.uk",
     demo: "demo.example@dyce-energy.co.uk",
     none: null
   };
@@ -163,6 +168,7 @@
     { code: "dpf.enter", tool: "DPF figures", label: "Enter and upload" },
     { code: "dpf.sign_off", tool: "DPF figures", label: "Sign off" },
     { code: "jellyfish_meters.view", tool: "Billing Readiness", label: "View" },
+    { code: "meter_reads.send", tool: "Meter Reads", label: "Send" },
     { code: "dna_admin.admin", tool: "DNA Admin", label: "DNA Admin" }
   ];
   var people = [
@@ -241,6 +247,10 @@
   // The View-only Billing Readiness person is listed only in their own preview.
   if (as === "jfview") {
     people.push({ email: PERSONA.jfview, display_name: "Jem Example", active: true, grants: ["jellyfish_meters.view"], added_at: "2026-12-09T10:30:00+00:00", added_by: ADMIN });
+  }
+  // The Send-only Meter Reads person is listed only in their own preview.
+  if (as === "mrsend") {
+    people.push({ email: PERSONA.mrsend, display_name: "Mia Example", active: true, grants: ["meter_reads.send"], added_at: "2026-12-11T10:30:00+00:00", added_by: ADMIN });
   }
   var changes = people.map(function (p) {
     return { at: p.added_at, by: p.added_by, for: p.email, what: p.email === ADMIN ? "Added as Admin Example, with every tick" : "Added as " + p.display_name };
@@ -938,6 +948,114 @@
     refuse("Unknown action.");
   }
 
+  // ---------- Meter Reads: the mr_ actions, gated by meter_reads.send as comms.web_call gates them,
+  // checking and grouping the rows as meter_read.prepare_rows does.
+  // BEGIN MR DEMO: invented customers only (example.com addresses, MPXNs starting 99, Demo addresses)
+  // and a short placeholder email. ?mrredirect=off answers with the redirect lifted.
+  var MR_NO_ACCESS = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
+  var MR_REDIRECT = new URLSearchParams(location.search).get("mrredirect") === "off" ? null : "redirect.example@dyce-energy.co.uk";
+  var mrBatches = [], mrMessages = [], mrNextBatch = 41, mrNextMessage = 801;
+  function mrEsc(v) { return String(v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function mrPrepare(rows) {
+    var seen = {}, skipped = [], emails = [], byTo = {};
+    rows.forEach(function (r, i) {
+      r = r || {};
+      var row = Number.isInteger(r.row) ? r.row : i + 1;
+      var mpxn = String(r.mpxn == null ? "" : r.mpxn).replace(/\s/g, "").toUpperCase();
+      var addr = String(r.supply_address == null ? "" : r.supply_address).trim().replace(/\s*[\r\n]+\s*/g, ", ");
+      var email = String(r.email == null ? "" : r.email).trim().toLowerCase();
+      var key = mpxn + "|" + email, reason = null;
+      if (!mpxn) reason = "No MPXN";
+      else if (!/^S?[0-9]{6,21}$/.test(mpxn) || mpxn.length > 21) reason = "MPXN is not a meter number";
+      else if (!addr) reason = "No supply address";
+      else if (!email) reason = "No email address";
+      else if (/[,;\s]/.test(email) || email.split("@").length > 2) reason = "More than one email address";
+      else if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(email)) reason = "Not a valid email address";
+      else if (seen[key]) reason = "Same meter and email as row " + seen[key];
+      if (reason) { skipped.push({ row: row, reason: reason }); return; }
+      seen[key] = row;
+      if (!byTo[email]) { byTo[email] = { to: email, meters: [] }; emails.push(byTo[email]); }
+      byTo[email].meters.push({ mpxn: mpxn, supply_address: addr });
+    });
+    emails.forEach(function (e) { e.subject = "Meter Read Required - " + (e.meters.length === 1 ? e.meters[0].mpxn : e.meters.length + " meters"); });
+    return { emails: emails, skipped: skipped };
+  }
+  function mrHtml(me, meters) {
+    var first = (person(me) && person(me).display_name || "").split(" ")[0];
+    return '<!doctype html><html><body style="font-family:Calibri,Arial,sans-serif;color:#0F2A34">'
+      + '<p><img src="cid:dyce-logo" width="210" height="86" alt="Dyce Energy"></p><p>Good morning,</p>'
+      + '<p>Demo email: a placeholder for the meter read request, made by the preview stub.</p><ul>'
+      + meters.map(function (m) { return "<li>" + mrEsc(m.mpxn) + ", " + mrEsc(m.supply_address) + "</li>"; }).join("")
+      + "</ul><p>" + mrEsc(first) + "<br>Customer Support Team</p></body></html>";
+  }
+  function mrRows(args) {
+    var rows = Array.isArray(args.rows) ? args.rows : [];
+    if (rows.length > 500) refuse("Up to 500 rows can be sent at once.");
+    return rows;
+  }
+  function mrMake(me, ref, rows, at) {
+    var prep = mrPrepare(rows);
+    var b = { batch_id: mrNextBatch++, client_ref: ref, requested_by: me, requested_at: at, skipped: prep.skipped, email_count: prep.emails.length };
+    mrBatches.unshift(b);
+    prep.emails.forEach(function (e, k) {
+      mrMessages.push({ message_id: mrNextMessage++, batch_id: b.batch_id, intended_to: e.to, actual_to: MR_REDIRECT || e.to, subject: e.subject,
+        status: ref ? "queued" : (k === 1 ? "failed" : "sent"), sent_at: ref || k === 1 ? null : at, error: !ref && k === 1 ? "Demo error: the address was refused." : null,
+        bounced: !ref && k === 2, delivered: !ref && k === 0, meters: e.meters, html: mrHtml(me, e.meters) });
+    });
+    return b;
+  }
+  // One earlier send by Admin Example, so Recent sends has a row before anything is sent.
+  mrMake(ADMIN, null, [
+    { row: 2, mpxn: "9900000000101", supply_address: "1 Demo Street, Demo Town", email: "one@example.com" },
+    { row: 3, mpxn: "9900000000102", supply_address: "2 Demo Street, Demo Town", email: "two@example.com" },
+    { row: 4, mpxn: "9900000103", supply_address: "3 Demo Street, Demo Town", email: "two@example.com" },
+    { row: 5, mpxn: "9900000000104", supply_address: "4 Demo Street, Demo Town", email: "three@example.com" },
+    { row: 6, mpxn: "", supply_address: "5 Demo Street, Demo Town", email: "four@example.com" }
+  ], "2026-12-10T09:15:42+00:00");
+  // END MR DEMO
+  function mrAction(me, action, args) {
+    if (!has(me, "meter_reads.send")) refuse(MR_NO_ACCESS);
+    if (action === "mr_check") {
+      var prep = mrPrepare(mrRows(args));
+      return { emails: prep.emails, skipped: prep.skipped, preview_html: prep.emails.length ? mrHtml(me, prep.emails[0].meters) : null, redirect_to: MR_REDIRECT };
+    }
+    if (action === "mr_send") {
+      var rows = mrRows(args);
+      // __stub.mrFailNext = true: the next send is refused before anything is made, as a timeout leaves it.
+      if (window.__stub.mrFailNext) { window.__stub.mrFailNext = false; refuse("Demo failure: the server did not answer."); }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(args.client_ref || ""))) refuse("A send reference is needed.");
+      var b = mrBatches.filter(function (x) { return x.client_ref === args.client_ref; })[0];
+      if (!b) {
+        if (!mrPrepare(rows).emails.length) refuse("None of the rows can be sent.");
+        b = mrMake(me, args.client_ref, rows, now());
+      } else if (b.requested_by !== me) refuse("This send reference is already used.");
+      return { batch_id: b.batch_id, email_count: b.email_count, skipped_count: b.skipped.length, redirect_to: MR_REDIRECT };
+    }
+    var count = function (b, f) { return mrMessages.filter(function (m) { return m.batch_id === b.batch_id && f(m); }).length; };
+    if (action === "mr_recent") {
+      return mrBatches.slice(0, 50).map(function (b) {
+        return { batch_id: b.batch_id, requested_by_name: (person(b.requested_by) || {}).display_name || b.requested_by, requested_at: b.requested_at,
+          email_count: b.email_count, meter_count: mrMessages.filter(function (m) { return m.batch_id === b.batch_id; }).reduce(function (n, m) { return n + m.meters.length; }, 0),
+          skipped_count: b.skipped.length, sent: count(b, function (m) { return m.status === "sent"; }), failed: count(b, function (m) { return m.status === "failed"; }),
+          queued: count(b, function (m) { return m.status === "queued" || m.status === "sending"; }), bounced: count(b, function (m) { return m.bounced; }),
+          delivered: count(b, function (m) { return m.delivered; }) };
+      });
+    }
+    if (action === "mr_batch") {
+      if (!mrBatches.some(function (b) { return String(b.batch_id) === String(args.batch_id); })) refuse("Not found.");
+      return mrMessages.filter(function (m) { return String(m.batch_id) === String(args.batch_id); }).map(function (m) {
+        return { message_id: m.message_id, intended_to: m.intended_to, actual_to: m.actual_to, subject: m.subject, status: m.status, sent_at: m.sent_at,
+          error: m.error, bounced: m.bounced, delivered: m.delivered, meters: m.meters };
+      });
+    }
+    if (action === "mr_view") {
+      var m = mrMessages.filter(function (x) { return String(x.message_id) === String(args.message_id); })[0];
+      if (!m) refuse("Not found.");
+      return { subject: m.subject, html: m.html };
+    }
+    refuse("Unknown action.");
+  }
+
   function answer(body) {
     var op = body && body.op;
     if (op === "start") return [200, { ok: true }];
@@ -972,6 +1090,7 @@
         if (/^pool_/.test(action)) return [200, { ok: true, result: poolAction(me, action, args) }];
         if (/^dpf_/.test(action)) return [200, { ok: true, result: dpfAction(me, action, args) }];
         if (/^jf_/.test(action)) return [200, { ok: true, result: jfAction(me, action) }];
+        if (/^mr_/.test(action)) return [200, { ok: true, result: mrAction(me, action, args) }];
         if (/^renewals_/.test(action) ? !has(me, "broker_emails.renewals") : !has(me, "broker_emails.request")) refuse(NO_ACCESS);
         return [200, { ok: true, result: brokerEmailsAction(me, action, args) }];
       } catch (e) {
@@ -2088,6 +2207,7 @@
     invoiceBatches: ceBatches,
     refuseFiles: false,
     filesNeverDone: false,
+    mrFailNext: false,
     buildMs: DEMO ? 4000 : 15000,
     endSession: function () { Object.keys(sessions).forEach(function (k) { delete sessions[k]; ended[k] = true; }); },
     untick: function (code) {
