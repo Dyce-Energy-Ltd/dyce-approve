@@ -52,12 +52,22 @@
       file.disabled = sending;
       file.addEventListener("change", () => loadFile(file));
       parts.file = file;
+      const template = el("button", { type: "button", class: "btn ghost small", id: "mrTemplate", text: "Download template" });
+      template.addEventListener("click", downloadTemplate);
       root.append(el("h1", {}, "Meter ", el("em", { text: "Reads" })),
-        el("p", { class: "stand", text: "Upload a sheet with an MPXN, a supply address and an email address on each row. Each customer gets one Meter Read Required email listing their meters." }),
-        el("div", { class: "mr-file" }, el("label", { for: "mrFile", text: "Sheet (.xlsx, .xls or .csv), with a header row and up to 500 rows" }), file),
+        el("p", { class: "stand", text: "Upload a sheet with an MPXN, a supply address and an email address on each row. Each customer gets one Meter Read Required email listing their meters. The template has the three column headings ready to fill in." }),
+        el("div", { class: "mr-file" }, el("label", { for: "mrFile", text: "Sheet (.xlsx, .xls or .csv), with a header row and up to 500 rows" }), file, template),
         msg, body);
       $("main").append(root);
       if (upload) drawCheck();
+    }
+
+    // The empty template (MeterReadsLib.templateWorkbook): built in the page, nothing asked of the server.
+    function downloadTemplate() {
+      const url = URL.createObjectURL(new Blob([L.templateWorkbook(X)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = el("a", { href: url, download: "Meter read template.xlsx", hidden: true });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
 
     // ---------- New send: read the sheet in the page, then mr_check. A new file replaces the last

@@ -129,3 +129,16 @@ test("readFirstSheet reads a Windows-1252 .csv when it is not UTF-8", () => {
 test("readFirstSheet gives null for a workbook with no sheet", () => {
   assert.equal(L.readFirstSheet({ read: () => ({ SheetNames: [], Sheets: {} }) }, new Uint8Array(0), "x.xlsx"), null);
 });
+
+test("templateWorkbook is one sheet with the three headings, read back by the page's own matching", () => {
+  assert.deepEqual(L.TEMPLATE_HEADINGS, ["MPXN", "Supply address", "Email address"]);
+  const bytes = L.templateWorkbook(XLSX);
+  const s = L.readFirstSheet(XLSX, bytes, "Meter read template.xlsx");
+  assert.deepEqual(XLSX.utils.sheet_to_json(s, { header: 1 }), [["MPXN", "Supply address", "Email address"]]);
+  const r = L.rowsFromSheet(s, XLSX);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.rows, []);
+  const styled = XLSX.read(bytes, { type: "array", cellStyles: true });
+  assert.deepEqual(styled.SheetNames, ["Meter reads"]);
+  assert.equal(styled.Sheets["Meter reads"]["!cols"].length, 3);
+});
