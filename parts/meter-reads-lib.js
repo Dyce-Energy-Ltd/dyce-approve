@@ -96,7 +96,18 @@
     return name ? wb.Sheets[name] : null;
   }
 
-  const api = { findColumns, rowsFromSheet, readFirstSheet };
+  // The template offered on New send: one sheet, the header row only, each heading the first (most
+  // specific) one the page matches for its field, so a filled-in template is always read as meant.
+  const TEMPLATE_HEADINGS = ["MPXN", "Supply address", "Email address"];
+  function templateWorkbook(XLSX) {
+    const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADINGS]);
+    ws["!cols"] = [{ wch: 24 }, { wch: 60 }, { wch: 36 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Meter reads");
+    return XLSX.write(wb, { type: "array", bookType: "xlsx" });
+  }
+
+  const api = { findColumns, rowsFromSheet, readFirstSheet, TEMPLATE_HEADINGS, templateWorkbook };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MeterReadsLib = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

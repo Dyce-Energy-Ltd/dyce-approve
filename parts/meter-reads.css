@@ -8,6 +8,7 @@
 #mr .mr-file { display: grid; gap: 6px; margin-top: 22px; max-width: 640px; }
 #mr .mr-file label { font-size: 14px; line-height: 22px; font-weight: 800; }
 #mr .mr-file input[type="file"] { font: inherit; font-size: 14px; color: var(--ink); }
+#mr .mr-file .btn { justify-self: start; }
 #mr .mr-loaded { margin: 22px 0 0; font-size: 14px; line-height: 22px; }
 #mr .mr-loaded b { font-weight: 800; overflow-wrap: anywhere; }
 #mr .mr-banner { margin: 14px 0 0; background: var(--magenta-tint); border-radius: var(--r-card); padding: 14px 22px; font-size: 14px; line-height: 22px; max-width: 880px; }

@@ -123,6 +123,17 @@ if (typeof window === "undefined") {
     await until(() => $("#mrFile"));
     check("New send offers a sheet picker for .xlsx, .xls and .csv", $("#mrFile") && $("#mrFile").accept === ".xlsx,.xls,.csv");
 
+    // Download template: an .xlsx built in the page, saved under its own name; nothing is asked of the server.
+    {
+      const clicked = [], real = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { clicked.push({ download: this.download, href: this.href }); };
+      try { $("#mrTemplate") && $("#mrTemplate").click(); } finally { HTMLAnchorElement.prototype.click = real; }
+      check("New send offers Download template, which saves Meter read template.xlsx",
+        $("#mrTemplate") && txt($("#mrTemplate")) === "Download template" && clicked.length === 1
+          && clicked[0].download === "Meter read template.xlsx" && clicked[0].href.startsWith("blob:"),
+        JSON.stringify(clicked));
+    }
+
     // A missing column stops the upload, names the column and checks nothing.
     pick([["MPAN", "Address", "Notes"], ["9900000000001", "1 Demo Street", ""]], "no-email.xlsx");
     await until(() => refusal());

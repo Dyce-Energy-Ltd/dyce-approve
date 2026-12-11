@@ -1221,6 +1221,7 @@ table.rc-table { border-collapse: collapse; width: 100%; font-size: 14px; line-h
 #mr .mr-file { display: grid; gap: 6px; margin-top: 22px; max-width: 640px; }
 #mr .mr-file label { font-size: 14px; line-height: 22px; font-weight: 800; }
 #mr .mr-file input[type="file"] { font: inherit; font-size: 14px; color: var(--ink); }
+#mr .mr-file .btn { justify-self: start; }
 #mr .mr-loaded { margin: 22px 0 0; font-size: 14px; line-height: 22px; }
 #mr .mr-loaded b { font-weight: 800; overflow-wrap: anywhere; }
 #mr .mr-banner { margin: 14px 0 0; background: var(--magenta-tint); border-radius: var(--r-card); padding: 14px 22px; font-size: 14px; line-height: 22px; max-width: 880px; }
@@ -2061,7 +2062,18 @@ table.rc-table { border-collapse: collapse; width: 100%; font-size: 14px; line-h
     return name ? wb.Sheets[name] : null;
   }
 
-  const api = { findColumns, rowsFromSheet, readFirstSheet };
+  // The template offered on New send: one sheet, the header row only, each heading the first (most
+  // specific) one the page matches for its field, so a filled-in template is always read as meant.
+  const TEMPLATE_HEADINGS = ["MPXN", "Supply address", "Email address"];
+  function templateWorkbook(XLSX) {
+    const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADINGS]);
+    ws["!cols"] = [{ wch: 24 }, { wch: 60 }, { wch: 36 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Meter reads");
+    return XLSX.write(wb, { type: "array", bookType: "xlsx" });
+  }
+
+  const api = { findColumns, rowsFromSheet, readFirstSheet, TEMPLATE_HEADINGS, templateWorkbook };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MeterReadsLib = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -9531,12 +9543,22 @@ function formChanges(items, held, typed) {
       file.disabled = sending;
       file.addEventListener("change", () => loadFile(file));
       parts.file = file;
+      const template = el("button", { type: "button", class: "btn ghost small", id: "mrTemplate", text: "Download template" });
+      template.addEventListener("click", downloadTemplate);
       root.append(el("h1", {}, "Meter ", el("em", { text: "Reads" })),
-        el("p", { class: "stand", text: "Upload a sheet with an MPXN, a supply address and an email address on each row. Each customer gets one Meter Read Required email listing their meters." }),
-        el("div", { class: "mr-file" }, el("label", { for: "mrFile", text: "Sheet (.xlsx, .xls or .csv), with a header row and up to 500 rows" }), file),
+        el("p", { class: "stand", text: "Upload a sheet with an MPXN, a supply address and an email address on each row. Each customer gets one Meter Read Required email listing their meters. The template has the three column headings ready to fill in." }),
+        el("div", { class: "mr-file" }, el("label", { for: "mrFile", text: "Sheet (.xlsx, .xls or .csv), with a header row and up to 500 rows" }), file, template),
         msg, body);
       $("main").append(root);
       if (upload) drawCheck();
+    }
+
+    // The empty template (MeterReadsLib.templateWorkbook): built in the page, nothing asked of the server.
+    function downloadTemplate() {
+      const url = URL.createObjectURL(new Blob([L.templateWorkbook(X)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = el("a", { href: url, download: "Meter read template.xlsx", hidden: true });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
 
     // ---------- New send: read the sheet in the page, then mr_check. A new file replaces the last
