@@ -140,13 +140,26 @@ if (typeof window === "undefined") {
     check("no usable row: the reasons", $$("#mr .mr-skipped tbody tr").map(rowText).join(" | ") === "2 No MPXN | 3 More than one email address", $$("#mr .mr-skipped tbody tr").map(rowText).join(" | "));
     check("no usable row: no Send and no preview", !$("#mrSend") && !$("#mr iframe"));
 
-    // The main sheet.
+    // The main sheet, after a race: an earlier file's check is still on its way when the person goes to
+    // Recent sends and back and loads the main sheet, and the earlier answer lands last. Only the newest
+    // load's answer may be drawn or kept, so what Send posts is always what is on screen.
     const before = calls("mr_check").length;
+    window.__stub.delay.mr_check = 1500;
+    pick([["MPXN", "Address", "Email"], ["9900000000099", "9 Demo Street", "race@example.com"]], "earlier.xlsx");
+    await until(() => calls("mr_check").length === before + 1);
+    menu("recent").click();
+    await until(() => $("#mr .mr-recent"));
+    menu("new").click();
+    await until(() => $("#mrFile") && !$("#mrFile").disabled);
+    window.__stub.delay.mr_check = 120;
     window.__stub.delay.mr_send = 800;
     pick(SHEET, "demo upload.xlsx", ["D2"]);
     await until(() => $("#mrSend"));
+    await until(() => calls("mr_check").length === before + 2 && performance.now() - calls("mr_check")[before].at > 2200, 200);
+    check("the race: the earlier file's late answer is neither drawn nor kept", txt($("#mrEmailsHead")) === "2 emails to send"
+      && !/race@example\.com|9900000000099/.test(txt($("#mr"))) && /demo upload\.xlsx/.test(txt($("#mr .mr-loaded"))), txt($("#mr .mr-loaded")) + " | " + txt($("#mrEmailsHead")));
     const mc = calls("mr_check");
-    check("one more mr_check call", mc.length === before + 1, mc.length - before);
+    check("two more mr_check calls, the earlier file's first", mc.length === before + 2 && mc[before].args.rows[0].email === "race@example.com", mc.length - before);
     const sent = mc[mc.length - 1].args.rows;
     check("the rows sent: full digits from the number cell, row numbers from the sheet, the blank row dropped",
       JSON.stringify(sent) === JSON.stringify([
@@ -197,7 +210,7 @@ if (typeof window === "undefined") {
 
   async function recentSends(sentAnswer) {
     const rc = calls("mr_recent");
-    check("Recent sends: one mr_recent call", rc.length === 1, rc.length);
+    check("Recent sends: read again after the send", rc.length === 2, rc.length);
     const rows = $$("#mr .mr-recent tbody tr");
     check("the new send first, then the earlier one", rows.length === 2, rows.length);
     const first = rows[0] ? [...rows[0].children].map(txt) : [];
@@ -206,7 +219,7 @@ if (typeof window === "undefined") {
     check("the earlier send, in London time", rows[1] && txt(rows[1].children[0]) === "10/12/2026 09:15", rows[1] ? txt(rows[1].children[0]) : "none");
     rows[1].children[3].click();
     await until(() => $("#mr .mr-batch tbody tr"));
-    check("a row opens mr_batch", calls("mr_batch").length === 1 && String(calls("mr_batch")[0].args.batch_id) === String(rc[0].answer.result[1].batch_id), JSON.stringify(calls("mr_batch").map((c) => c.args)));
+    check("a row opens mr_batch", calls("mr_batch").length === 1 && String(calls("mr_batch")[0].args.batch_id) === String(rc[1].answer.result[1].batch_id), JSON.stringify(calls("mr_batch").map((c) => c.args)));
     const br = $$("#mr .mr-batch tbody tr").map((tr) => [...tr.children].map(txt));
     check("each email: to, meters, subject, status and when", br.length === 3 && br[1][3].startsWith("Failed") && /Demo error/.test(br[1][3]) && br[2][3] === "Sent Bounced" && br[1][4] === "–", JSON.stringify(br));
     check("where it went, while testing", redirectOff ? !$("#mr .mr-went") : $$("#mr .mr-went").length === 3 && txt($("#mr .mr-went")) === `went to ${REDIRECT}`, txt($("#mr .mr-went")));
@@ -222,7 +235,7 @@ if (typeof window === "undefined") {
     // Back to New send: drawn from memory, Send still off.
     menu("new").click();
     await until(() => $("#mrSend"));
-    check("New send again shows the sent file from memory", calls("mr_check").length === 3 && $("#mrSend").disabled && /^Queued 2 emails/.test(txt($("#mrProgress"))), calls("mr_check").length);
+    check("New send again shows the sent file from memory", calls("mr_check").length === 4 && $("#mrSend").disabled && /^Queued 2 emails/.test(txt($("#mrProgress"))), calls("mr_check").length);
     // Sign-out leaves nothing.
     $("#signOutBtn").click();
     await until(() => !$("#mr"));

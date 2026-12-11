@@ -9483,7 +9483,10 @@ function formChanges(items, held, typed) {
     // check the mr_check answer, sent the mr_send answer once sent. sending while mr_send is on its
     // way. recent: the last mr_recent answer; batch: the open send { id, at, messages }. sess is bumped
     // on sign-out, view on every show, so an answer that arrives after either is not drawn.
-    let upload = null, sending = false, recent = null, batch = null;
+    // loadSeq is bumped on every file chosen, so only the newest load's answer is drawn or kept: a check
+    // still on its way for an earlier file (the person went to Recent sends and back, and chose another)
+    // can never replace the one on screen, and Send posts the rows shown.
+    let upload = null, sending = false, recent = null, batch = null, loadSeq = 0;
     let sess = 0, view = 0, hubGen = -1, root = null, parts = null;
     const live = () => hubGen === gen && !!me && !!root && root.isConnected;
     const onView = (n, s0) => n === view && s0 === sess && live();
@@ -9526,7 +9529,7 @@ function formChanges(items, held, typed) {
       if (!f || sending || !parts) return;
       // Emptied, so choosing the same file again (changed since) reads it again.
       input.value = "";
-      const n = view, s0 = sess, p = parts;
+      const n = view, s0 = sess, p = parts, k = ++loadSeq;
       upload = null; p.body.textContent = ""; say(p.msg, "");
       if (f.size > MAX_BYTES) { say(p.msg, "The file is larger than 10 MB.", true); return; }
       let read;
@@ -9534,10 +9537,10 @@ function formChanges(items, held, typed) {
         const sheet = L.readFirstSheet(X, new Uint8Array(await f.arrayBuffer()), f.name);
         read = L.rowsFromSheet(sheet, X);
       } catch {
-        if (onView(n, s0)) say(p.msg, "The file could not be read as a spreadsheet.", true);
+        if (k === loadSeq && onView(n, s0)) say(p.msg, "The file could not be read as a spreadsheet.", true);
         return;
       }
-      if (!onView(n, s0)) return;
+      if (k !== loadSeq || !onView(n, s0)) return;
       if (read.missing.length) {
         const names = read.missing.map(heading);
         const list = names.length === 1 ? `a column headed ${names[0]}` : `columns headed ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -9549,12 +9552,12 @@ function formChanges(items, held, typed) {
       loading(p.body);
       try {
         const check = await api("mr_check", { rows: read.rows });
-        if (s0 !== sess) return;
+        if (s0 !== sess || k !== loadSeq) return;
         upload = { name: f.name, rows: read.rows, ref: crypto.randomUUID(), check, sent: null };
         if (!onView(n, s0)) return;
         drawCheck();
       } catch (err) {
-        if (!onView(n, s0) || (err && err.signedOut)) return;
+        if (k !== loadSeq || !onView(n, s0) || (err && err.signedOut)) return;
         p.body.textContent = "";
         say(p.msg, explain(err), true);
       } finally {
