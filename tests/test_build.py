@@ -29,6 +29,9 @@ DPF_FILES = (ROOT / "dpf" / "import.js", ROOT / "dpf" / "import.test.js", ROOT /
 # The Billing Readiness tab's own files (Jellyfish meters and their flows).
 JF_FILES = (ROOT / "parts" / "jf-meters.js", ROOT / "parts" / "jf-meters.css", ROOT / "parts" / "jf-guide.css",
             ROOT / "tools" / "jf-preview-check.js")
+# The Meter Reads tab's own files.
+MR_FILES = (ROOT / "parts" / "meter-reads-lib.js", ROOT / "parts" / "meter-reads.js", ROOT / "parts" / "meter-reads.css",
+            ROOT / "tests" / "meter_reads_lib.test.js", ROOT / "tools" / "meter-reads-preview-check.js")
 # The Commission Engine tab's own files.
 COMMISSION_FILES = (ROOT / "parts" / "commission.js", ROOT / "parts" / "commission.css",
                     ROOT / "parts" / "commission-files.js", ROOT / "tests" / "commission_files.test.js",
@@ -279,7 +282,7 @@ class CommittedPagesTests(unittest.TestCase):
 
     def test_no_personal_address_in_the_hub_or_its_stub(self):
         # Made-up people only: the preview stub and the built page name nobody by address.
-        for path in (ROOT / "hub.html", ROOT / "hub.src.html", ROOT / "tools" / "preview-stub.js", *COMMISSION_FILES, *DPF_FILES, *JF_FILES):
+        for path in (ROOT / "hub.html", ROOT / "hub.src.html", ROOT / "tools" / "preview-stub.js", *COMMISSION_FILES, *DPF_FILES, *JF_FILES, *MR_FILES):
             self.assertNotIn("philip.brook", path.read_text(encoding="utf-8").lower(), path.name)
 
     def test_hub_csp_is_unchanged(self):
@@ -370,7 +373,7 @@ class CommittedPagesTests(unittest.TestCase):
 
     def test_no_em_dash_in_the_hub_or_its_stub(self):
         for path in (ROOT / "hub.src.html", ROOT / "tools" / "preview-stub.js", ROOT / "tools" / "pool-preview-check.js",
-                     ROOT / "tools" / "rail-preview-check.js", *COMMISSION_FILES, *DPF_FILES, *JF_FILES):
+                     ROOT / "tools" / "rail-preview-check.js", *COMMISSION_FILES, *DPF_FILES, *JF_FILES, *MR_FILES):
             self.assertEqual(path.read_text(encoding="utf-8").count(chr(0x2014)), 0, path.name)
 
     def test_pool_preview_in_a_browser(self):
@@ -1307,6 +1310,92 @@ class CommittedPagesTests(unittest.TestCase):
         r = run_build(tmp, "--preview")
         self.assertEqual(r.returncode, 0, r.stderr)
         r = subprocess.run([node, str(ROOT / "tools" / "jf-preview-check.js"), str(tmp / "preview" / "hub.html")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=600, env={**os.environ, "DV_BROWSER": browser})
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+        self.assertIn("passed", r.stdout)
+
+    def test_meter_reads_tab_and_its_parts(self):
+        page = (ROOT / "hub.src.html").read_text(encoding="utf-8")
+        # The tab sits after Billing Readiness and before DNA Admin, for the Send tick.
+        i_jf, i_mr, i_admin = (page.index('{ id: "%s"' % t) for t in ("billing_readiness", "meter_reads", "dna_admin"))
+        self.assertLess(i_jf, i_mr)
+        self.assertLess(i_mr, i_admin)
+        self.assertIn('const MR_SEND = "meter_reads.send";', page)
+        self.assertIn('{ id: "meter_reads", label: "Meter Reads", allowed: (t) => t.includes(MR_SEND),\n'
+                      '      items: [{ id: "new", label: "New send", need: MR_SEND }, { id: "recent", label: "Recent sends", need: MR_SEND }],\n'
+                      '      render: renderMr },', page)
+        self.assertIn("  function renderMr(item, g) { MR.show(item, g); }\n{{MR_JS}}", page)
+        self.assertLess(page.index("{{JF_METERS_JS}}"), page.index("{{MR_JS}}"))
+        self.assertLess(page.index("{{MR_JS}}"), page.index("  // ---------- Dashboard Pool"))
+        self.assertLess(page.index("{{MR_CSS}}"), page.index("</style>"))
+        # The sheet reading is loaded with the Dashboard Pool's helpers, before the hub's script.
+        self.assertIn("{{POOL_SCREEN_JS}}\n{{MR_LIB_JS}}\n</script>", page)
+        self.assertIn("JF.reset(); MR.reset();", page)
+        # One copy of the logo serves Broker Emails and Meter Reads.
+        self.assertEqual(page.count('LOGO_PREVIEW = "{{LOGO_ORIG}}"'), 1)
+        build = BUILD.read_text(encoding="utf-8")
+        for name, path in (("MR_LIB_JS", "parts/meter-reads-lib.js"), ("MR_JS", "parts/meter-reads.js"), ("MR_CSS", "parts/meter-reads.css")):
+            self.assertIn('"%s": "%s",' % (name, path), build)
+        built = (ROOT / "hub.html").read_text(encoding="utf-8")
+        self.assertIn("  const MR = (() => {", built)
+        self.assertIn("root.MeterReadsLib = api;", built)
+        # Every rule is scoped to the tool, so none reaches the rest of the hub.
+        css = (ROOT / "parts" / "meter-reads.css").read_text(encoding="utf-8")
+        for rule in re.findall(r"(?m)^([^/@{}\s][^{]*)\{", css):
+            for sel in rule.split(","):
+                self.assertTrue(sel.strip().startswith("#mr "), sel)
+
+    def test_meter_reads_calls_only_its_actions_and_keeps_nothing(self):
+        js = (ROOT / "parts" / "meter-reads.js").read_text(encoding="utf-8")
+        self.assertEqual(sorted(set(re.findall(r'api\("([a-z_]+)"', js))), ["mr_batch", "mr_check", "mr_recent", "mr_send", "mr_view"])
+        self.assertNotIn("fetch(", js)
+        for word in ("localStorage", "sessionStorage", "indexedDB", "putStored", "getStored", "innerHTML", "outerHTML",
+                     "insertAdjacentHTML", "document.write", "eval(", "new Function"):
+            self.assertNotIn(word, js)
+        # Emails are shown only in a frame with every sandbox restriction, and one reference goes with each file.
+        self.assertEqual(js.count('el("iframe", { class: "rw-frame", sandbox: "", title })'), 1)
+        self.assertEqual(js.count(".srcdoc ="), 1)
+        self.assertEqual(js.count("crypto.randomUUID()"), 1)
+        lib = (ROOT / "parts" / "meter-reads-lib.js").read_text(encoding="utf-8")
+        for word in ("document.", "fetch("):
+            self.assertNotIn(word, lib)
+        stub = (ROOT / "tools" / "preview-stub.js").read_text(encoding="utf-8")
+        for action in ('"mr_check"', '"mr_send"', '"mr_recent"', '"mr_batch"', '"mr_view"', 'if (/^mr_/.test(action))'):
+            self.assertIn(action, stub)
+        self.assertIn('{ code: "meter_reads.send", tool: "Meter Reads", label: "Send" },', stub)
+        self.assertIn('mrsend: "mia.example@dyce-energy.co.uk",', stub)
+
+    def test_no_customer_in_the_meter_reads_stub(self):
+        # The stub's customers are invented: example.com addresses, MPXNs starting 99, Demo addresses.
+        stub = (ROOT / "tools" / "preview-stub.js").read_text(encoding="utf-8")
+        block = stub[stub.index("  // BEGIN MR DEMO"):stub.index("  // END MR DEMO")]
+        for addr in re.findall(r"[\w.+-]+@[\w.-]+", block):
+            self.assertTrue(addr.endswith("@example.com") or addr == "redirect.example@dyce-energy.co.uk", addr)
+        for number in re.findall(r"(?<![\w.])\d{10,13}(?![\w.])", block):
+            self.assertTrue(number.startswith("99"), number)
+        for street in re.findall(r"\d+ [A-Z][a-z]+ Street", block):
+            self.assertIn("Demo", street)
+
+    def test_meter_reads_preview_in_a_browser(self):
+        # Meter Reads in the preview hub, driven by tools/meter-reads-preview-check.js, which builds its own
+        # check page from the preview and runs it in a headless Chromium for each run it lists.
+        node = shutil.which("node")
+        browser = next((b for b in BROWSERS if b and Path(b).is_file()), None)
+        if node is None or browser is None:
+            self.skipTest("needs node and a Chromium browser (set DV_BROWSER to one)")
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(ASSETS, tmp / "assets")
+        shutil.copytree(ROOT / "parts", tmp / "parts")
+        shutil.copytree(ROOT / "vendor", tmp / "vendor")
+        shutil.copytree(ROOT / "pricing", tmp / "pricing")
+        shutil.copytree(ROOT / "dpf", tmp / "dpf")
+        shutil.copy(ROOT / "hub.src.html", tmp / "hub.src.html")
+        (tmp / "tools").mkdir()
+        shutil.copy(ROOT / "tools" / "preview-stub.js", tmp / "tools" / "preview-stub.js")
+        r = run_build(tmp, "--preview")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([node, str(ROOT / "tools" / "meter-reads-preview-check.js"), str(tmp / "preview" / "hub.html")],
                            capture_output=True, text=True, encoding="utf-8", timeout=600, env={**os.environ, "DV_BROWSER": browser})
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
         self.assertIn("passed", r.stdout)

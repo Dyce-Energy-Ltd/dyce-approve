@@ -619,6 +619,9 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
 {{JF_METERS_CSS}}
 {{JF_GUIDE_CSS}}
 
+/* Meter Reads: New send and Recent sends (parts/meter-reads.css). No status colours: state is in the words. */
+{{MR_CSS}}
+
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .rail { position: static; height: auto; overflow: visible; }
@@ -834,11 +837,13 @@ table.hours { border-collapse: collapse; margin-top: 8px; font-size: 14px; line-
 </div>
 </div>
 
-<!-- The Dashboard Pool's helpers (window.PoolLib) and board screen (window.DashScreen), inlined by
-     build.py from parts/. The screen reads PoolLib once as it loads, so the helpers come first. -->
+<!-- The Dashboard Pool's helpers (window.PoolLib) and board screen (window.DashScreen), and the
+     Meter Reads tab's sheet reading (window.MeterReadsLib), inlined by build.py from parts/. The
+     screen reads PoolLib once as it loads, so the helpers come first. -->
 <script>
 {{POOL_LIB_JS}}
 {{POOL_SCREEN_JS}}
+{{MR_LIB_JS}}
 </script>
 <script>
 // The Pricing tab's three inlined modules, put here by build.py: the spreadsheet library (SheetJS),
@@ -888,6 +893,9 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   // An address as text nodes with a line-break chance before the @, so a narrow column wraps there.
   const breakAt = (email) => { const s = String(email), i = s.indexOf("@"); return i > 0 ? [s.slice(0, i), document.createElement("wbr"), s.slice(i)] : [s]; };
   const explain = (err) => (err && err.message) ? err.message : "Something went wrong.";
+  // The Original logo, put in place of an email's inline logo (cid:dyce-logo) where Broker Emails and
+  // Meter Reads show an email in the page.
+  const LOGO_PREVIEW = "{{LOGO_ORIG}}";
 
   // ---------- the server
   const getStored = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -927,6 +935,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   const CE_INVOICES = "commission.invoices";
   const DPF_VIEW = "dpf.view", DPF_ENTER = "dpf.enter";
   const JF_VIEW = "jellyfish_meters.view";
+  const MR_SEND = "meter_reads.send";
   const TOOLS = [
     { id: "broker_emails", label: "Broker Emails", allowed: (t) => t.some((c) => c.startsWith("broker_emails.")),
       items: [{ id: "new", label: "New email", group: "Price emails", need: REQUEST },
@@ -989,6 +998,11 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     { id: "billing_readiness", label: "Billing Readiness", allowed: (t) => t.includes(JF_VIEW),
       items: [{ id: "received", label: "Flows received", need: JF_VIEW }, { id: "explained", label: "Flows explained", need: JF_VIEW }],
       render: renderJf },
+    // Meter Reads shows with Send: New send (upload a sheet, check it, send one email per customer)
+    // and Recent sends. The database checks the tick on every action.
+    { id: "meter_reads", label: "Meter Reads", allowed: (t) => t.includes(MR_SEND),
+      items: [{ id: "new", label: "New send", need: MR_SEND }, { id: "recent", label: "Recent sends", need: MR_SEND }],
+      render: renderMr },
     { id: "dna_admin", label: "DNA Admin", allowed: (t) => t.includes("dna_admin.admin"),
       items: [{ id: "people", label: "People and access" }, { id: "signins", label: "Who may sign in" },
               { id: "history", label: "Sign-in history" }, { id: "changes", label: "Changes made here" }], render: renderAdmin },
@@ -1138,7 +1152,6 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     const MAX_BYTES = 10 * 1024 * 1024;
     const PART_CHARS = 400000; // a multiple of 4, so each part is whole base64; well under the connector's 1 MB call limit
     const LOGO_CID = "cid:dyce-logo";
-    const LOGO_PREVIEW = "{{LOGO_ORIG}}";
     const ADD_INFO = "While testing is on, only Phil Brook and Chris Beardsmore can be added.";
     let signedIn = false, brokers = [], selected = new Set(), fileB64 = null, fileMeta = null, busy = false;
     // Addresses typed by hand: [{ email, on }]. The database decides whether each may receive.
@@ -4423,6 +4436,10 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   function renderJf(item, g) { JF.show(item, g); }
 {{JF_METERS_JS}}
 
+  // ---------- Meter Reads: MR.show(item), parts/meter-reads.js.
+  function renderMr(item, g) { MR.show(item, g); }
+{{MR_JS}}
+
   // ---------- Dashboard Pool. Reviewers vote Keep, Maybe or Drop (or the quiet Pass) on each
   // candidate board, with audiences on Keep and Maybe and an optional note; Phil Brook decides.
   // The registry and figures (pool_content) and the votes and decisions (pool_state) are read
@@ -5128,7 +5145,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     gen++; token = null; me = null; dropStored(TOKEN_KEY);
     // The side menu lives inside the rail's tool list, so it is emptied and kept, not cleared away.
     const side = $("sidemenu"); side.textContent = ""; side.hidden = true; $("tabs").replaceChildren(side); setCrumb(null);
-    clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset(); DPF.reset(); JF.reset();
+    clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset(); DPF.reset(); JF.reset(); MR.reset();
     $("app").hidden = true; $("signin").hidden = false; $("who").hidden = true; $("conn").textContent = "";
     $("emailStep").hidden = false; $("codeStep").hidden = true; $("retryStep").hidden = true; $("siCode").value = "";
     setMsg(message || "");

@@ -7,8 +7,8 @@
 // ?as=admin: the open tool's menu shows under its name; clicking the open tool's name folds the
 // menu away and brings it back without changing the page; the glow moves to the tool while folded;
 // clicking another tool's name opens that tool with its menu showing; a move inside a folded tool
-// keeps it folded; Billing Readiness sits between DPF figures and DNA Admin and opens on Flows
-// received with its two items. ?as=approveonly: Broker Emails has no menu items, so its name has
+// keeps it folded; Billing Readiness sits between DPF figures and Meter Reads, which comes before
+// DNA Admin, and opens on Flows received with its two items. ?as=approveonly: Broker Emails has no menu items, so its name has
 // nothing to fold and clicking it changes nothing; there is no Billing Readiness tab.
 (() => {
   const q = new URLSearchParams(location.search);
@@ -66,8 +66,8 @@
     check("moving to another tool opens its menu again", shown() && tool("broker_emails").getAttribute("aria-expanded") === "true");
 
     const order = [...$("#tabs").querySelectorAll("button[data-tool]")].map((b) => b.dataset.tool);
-    check("Billing Readiness sits between DPF figures and DNA Admin", order.indexOf("dpf") + 1 === order.indexOf("billing_readiness")
-      && order.indexOf("billing_readiness") + 1 === order.indexOf("dna_admin"), order.join());
+    check("Billing Readiness sits between DPF figures and Meter Reads, then DNA Admin", order.indexOf("dpf") + 1 === order.indexOf("billing_readiness")
+      && order.indexOf("billing_readiness") + 1 === order.indexOf("meter_reads") && order.indexOf("meter_reads") + 1 === order.indexOf("dna_admin"), order.join());
     tool("billing_readiness").click();
     await until(() => tool("billing_readiness") && tool("billing_readiness").getAttribute("aria-current") === "true");
     const items = [...menu().querySelectorAll("button[data-item]")].map((b) => b.textContent);

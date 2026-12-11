@@ -47,6 +47,9 @@ INCLUDES = {
     "JF_METERS_JS": "parts/jf-meters.js",
     "JF_METERS_CSS": "parts/jf-meters.css",
     "JF_GUIDE_CSS": "parts/jf-guide.css",
+    "MR_LIB_JS": "parts/meter-reads-lib.js",
+    "MR_JS": "parts/meter-reads.js",
+    "MR_CSS": "parts/meter-reads.css",
 }
 PLACEHOLDER = re.compile(r"\{\{([A-Za-z0-9_]+)\}\}")
 # placeholder -> (source file, "lib" for a script that makes the global XLSX, "module" for an ES module)
