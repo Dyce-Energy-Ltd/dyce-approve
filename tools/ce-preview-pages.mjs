@@ -53,6 +53,13 @@
 // invoices) has Generate and its confirm panel; Schedule send and Reopen are drawn for Mar26. The sending switches
 // hold commission-send's own only recipient, read from the function folder and never written here; every address the
 // pages show is invented. CE_SAY gains the piece's sentences.
+//
+// Piece 6 (ad-hoc invoices and credits): an eighth person, who can view and make ad-hoc invoices (the stub's Ada Example,
+// an example.test address), and the Admin Example can too ("+adhoc" in "who"). Two invented documents: 7001, a draft for
+// broker 12 with a meter line and a line picked from May26's Not paid decision 9001, drawn in two steps ("step"): the
+// meter line's suggestion not worked out yet (the Work out suggestions continue form), then worked out; the stub moves
+// on a step for each adhoc_suggest act. 7002, made ready for broker 31 from Not paid decision 9003, its PDF saved and
+// nothing scheduled, so May26's Not paid page marks line 503 as paid by it. CE_SAY gains the piece's sentences.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -90,6 +97,9 @@ const { pdfName, xlsxName } = await load('invoice-files.ts');
 const { generatedMessage, fileRenderRefusal, filesBatchMessage } = await load('invoicing-writes.ts');
 const sending = await load('sending.ts');
 const { NO_SUCH_INVOICE, NO_SUCH_EMAIL } = await load('invoice-downloads.ts');
+const { MESSAGE_GONE_REFUSAL } = await load('invoicing-writes.ts');
+const adhocSay = await load('adhoc-writes.ts');
+const { ADHOC_SENTENCES } = await load('adhoc.ts');
 const { ONLY_RECIPIENT } = await import(pathToFileURL(join(folder, '..', 'commission-send', 'guard.ts')).href);
 const FIX = JSON.parse(readFileSync(join(folder, 'golden', 'fixtures.json'), 'utf8')).exceptions;
 
@@ -106,6 +116,10 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 // canOpenNotPaid (View or the tick) for each person; only Admin Example and Nia Example hold the tick.
 // Piece 5: canInvoice and canOpenInvoices (the Invoices tick, the invoicing piece counted as signed off); only Admin
 // Example and Ivy Example hold the tick.
+// Piece 6: canAdhoc and canOpenAdhoc (the Ad-hoc tick, the adhoc piece counted as signed off); only Admin Example and
+// Ada Example hold the tick.
+const NO_ADHOC = { canAdhoc: false, canOpenAdhoc: false };
+const ADHOC = { canAdhoc: true, canOpenAdhoc: true };
 const NO_NP = { canRecordNotPaid: false, canOpenNotPaid: false };
 const NO_INVOICE = { canInvoice: false, canOpenInvoices: false };
 const INVOICE = { canInvoice: true, canOpenInvoices: true };
@@ -113,20 +127,22 @@ const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: f
 const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
 const OPENS_ALL = { canView: true, canOpenFinance: true, canOpenFinalise: true };
 const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL,
-  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE };
-const ADMIN_WHO = 'decide+build+approve+notpaid+invoice';
+  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE, ...ADHOC };
+const ADMIN_WHO = 'decide+build+approve+notpaid+invoice+adhoc';
 const PEOPLE = [[ADMIN_WHO, ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
-    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, canView: true, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, canView: true, canOpenFinance: false, canOpenFinalise: false }],
   ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL, canOpenNotPaid: true, canRecordNotPaid: false,
-    ...NO_INVOICE }],
+    ...NO_INVOICE, ...NO_ADHOC }],
   ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING,
-    ...NO_NP, ...NO_INVOICE, canView: false, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, canView: false, canOpenFinance: false, canOpenFinalise: false }],
   ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC }],
   ['view+notpaid', { email: 'nia.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE }],
+    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE, ...NO_ADHOC }],
   ['view+invoice', { email: 'ivy.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE }]];
+    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE, ...NO_ADHOC }],
+  ['view+adhoc', { email: 'ada.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...ADHOC }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -316,6 +332,32 @@ const db = {
   dyceDetails: async () => ({ dyce_address: 'Example House, 1 Example Street, Exampletown EX1 1EX', dyce_vat_number: 'GB000000000' }),
   sendControl: async () => ({ mode: 'live', deliver_to_brokers: false, only_recipient: ONLY_RECIPIENT }),
   commissionEmails: async (ids) => new Map(ids.map((id) => [id, `broker${id}@example.test`])),
+  // Ad-hoc invoices and credits (piece 6): the two invented documents below, their lines (7001's by step), no emails, the
+  // broker's Not paid lines no document settles, and the May26 line the ready document settles.
+  adhocList: async (f) => {
+    const digits = (v) => String(v ?? '').replace(/[^0-9]/g, '');
+    return ADHOC_DOCS().filter((d) => (f.broker === undefined || d.broker_id === f.broker) &&
+      (f.status === undefined || d.status === f.status) &&
+      (f.meter === undefined || digits(f.meter) === '' || adhocLinesOf(d.adhoc_invoice_id).some((l) => digits(l.mpxn) === digits(f.meter))))
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+      .map((d) => ({ adhoc_invoice_id: d.adhoc_invoice_id, broker_id: d.broker_id, broker_name: d.broker_name, status: d.status,
+        title: d.title, reference: d.reference, total_gbp: d.total_gbp, line_count: adhocLinesOf(d.adhoc_invoice_id).length,
+        message_status: null, created_at: d.created_at, readied_at: d.readied_at }));
+  },
+  adhocInvoice: async (id) => copy(ADHOC_DOCS().find((d) => d.adhoc_invoice_id === id) ?? null),
+  adhocLines: async (id) => copy(adhocLinesOf(id)),
+  adhocMessages: async () => [],
+  adhocNotPaidChoices: async (brokerId) => {
+    const taken = new Set(ADHOC_DOCS().flatMap((d) => adhocLinesOf(d.adhoc_invoice_id)).map((l) => l.settles_line_id).filter(Boolean));
+    return NOT_PAID.filter((n) => n.broker_id === brokerId && n.current && !n.withdraws).map((n) => ({
+      not_paid_id: n.not_paid_id, run_id: MAY, month_token: 'May26', revision: 1, reason: n.reason, recorded_by: n.recorded_by,
+      recorded_at: n.recorded_at, lines: n.lines.filter((l) => !taken.has(l.line_id)).map((l) => {
+        const line = LINES.find((x) => x.line_id === l.line_id);
+        return { line_id: l.line_id, line_ref: l.line_ref, mpxn: line.mpxn, customer_name: line.customer_name, amount_gbp: l.amount_gbp };
+      }) })).filter((c) => c.lines.length);
+  },
+  adhocSettled: async (runId) => (runId === MAY ? ADHOC_DOCS().filter((d) => d.status === 'ready')
+    .flatMap((d) => adhocLinesOf(d.adhoc_invoice_id).filter((l) => l.settles_line_id).map((l) => ({ line_id: l.settles_line_id, reference: d.reference }))) : []),
   loadUpdate: async (id, loads, finished, message) => {
     const j = LOAD_JOBS[id];
     if (loads !== null) j.loads = copy(loads);
@@ -382,6 +424,41 @@ const message = (id, inv, status, attempts, lastError) => ({ message_id: id, sch
 // Apr26's emails: 4201 failed three times (Retry), 4202 of unknown outcome (It went, It didn't go).
 const APR_MESSAGES = [message('4201', INVOICES[APR][0], 'failed', 3, 'Invented refusal from the mail service.'),
   message('4202', INVOICES[APR][1], 'unknown', 1, null)];
+// ---- ad-hoc invoices and credits (piece 6): two invented documents over the invented lines and Not paid decisions.
+// 7001 is a draft for broker 12: a meter line on an invented meter (its suggestion worked out at step 1), and May26's line
+// 505 picked from Not paid decision 9001 (chosen at the amount Not paid recorded). 7002 was made ready for broker 31 from
+// decision 9003's line 503, its PDF saved, nothing scheduled.
+let adhocStep = 1;
+const npLine = (id) => { const l = LINES.find((x) => x.line_id === id); return { mpxn: l.mpxn, customer_name: l.customer_name, amount: l.broker_due_gbp }; };
+const fromNotPaid = (lineId, docId, notPaidId, reason) => {
+  const l = npLine(lineId);
+  return { adhoc_line_id: `8${docId.slice(1)}${lineId.slice(-1)}`, adhoc_invoice_id: docId, mpxn: l.mpxn, month_token: 'May26',
+    customer_name: l.customer_name, reason, chosen_gbp: l.amount, chosen_from: 'suggestion', suggested_gbp: l.amount,
+    workings: { kind: 'not_paid', month_token: 'May26', revision: 1, not_paid_id: notPaidId, amount_gbp: l.amount },
+    suggested_at: '2026-11-12T09:04:00.000000Z', settles_line_id: lineId, from_not_paid_id: notPaidId, warning: null };
+};
+const meterLine = (worked) => ({ adhoc_line_id: '8100', adhoc_invoice_id: '7001', mpxn: '9900000000201', month_token: 'September26',
+  customer_name: 'Example Bakery Ltd', reason: 'Missed from the September26 run.', chosen_gbp: null, chosen_from: null,
+  suggested_gbp: worked ? '42.10' : null, suggested_at: worked ? '2026-11-13T09:59:00.000000Z' : null, settles_line_id: null,
+  from_not_paid_id: null, warning: null,
+  workings: worked ? { kind: 'engine', month_token: 'September26', due_gbp: '42.10',
+    due_lines: [{ line_ref: 'YU-9900000201-2026-09', source: 'Yu Energy', amount_gbp: '42.10' }], undecided: [], paid_run: null,
+    not_paid_gbp: '0.00', adhoc: [], paid_gbp: '0.00', suggested_gbp: '42.10' } : null });
+const adhocLinesOf = (id) => (id === '7001' ? [meterLine(adhocStep > 0), fromNotPaid('505', '7001', '9001', null)]
+  : id === '7002' ? [fromNotPaid('503', '7002', '9003', 'Contract query resolved; paid separately from the monthly run.')] : []);
+const adhocDoc = (o) => ({ title: null, reference: null, invoice_date: null, due_date: null, payment_terms_days: null,
+  sage_account_ref: null, vat_registered: null, vat_number: null, vat_rate: null, dyce_address: null, dyce_vat_number: null,
+  net_gbp: null, vat_gbp: null, total_gbp: null, created_by: 'phil@example.test', readied_by: null, readied_at: null,
+  withdrawn_by: null, withdrawn_at: null, withdraw_reason: null, pdf_saved: false, live_send_at: null, ...o });
+const ADHOC_DOCS = () => [
+  adhocDoc({ adhoc_invoice_id: '7001', broker_id: 12, broker_name: NAMES.get(12), status: 'draft',
+    created_at: '2026-11-12T09:00:00.000000Z', updated_at: adhocStep > 0 ? '2026-11-13T09:59:00.654321Z' : '2026-11-12T09:05:00.123456Z' }),
+  adhocDoc({ adhoc_invoice_id: '7002', broker_id: 31, broker_name: NAMES.get(31), status: 'ready', title: 'Self Bill Invoice',
+    reference: 'AdHoc-EX31-Nov26', invoice_date: '2026-11-10', due_date: '2026-12-10', payment_terms_days: 30, vat_registered: false,
+    vat_rate: '0.00', dyce_address: 'Example House, 1 Example Street, Exampletown EX1 1EX', dyce_vat_number: 'GB000000000',
+    net_gbp: npLine('503').amount, vat_gbp: '0.00', total_gbp: npLine('503').amount, created_at: '2026-11-10T10:30:00.000000Z',
+    updated_at: '2026-11-10T11:00:00.000000Z', readied_by: 'phil@example.test', readied_at: '2026-11-10T11:00:00.000000Z', pdf_saved: true }),
+];
 const LINE_503_CHECKS = [{ check_id: '8001', check_type: 'recompute', outcome: 'queried', reported_value: '18.520000',
   recomputed_value: '18.517500', variance: '0.002500', note: 'Asked Yu for the July statement.', checked_by: 'fin.example@dyce-energy.co.uk',
   checked_at: '2026-11-12T09:30:00.000000Z' }];
@@ -444,6 +521,11 @@ const REQUESTS = [
   ['/invoice-generate', { run: ['May26'] }], ['/invoice-generate', { run: ['May26'], confirm: ['1'] }],
   ['/send-schedule', { run: ['Mar26'] }], ['/send-schedule', { run: ['Mar26'], send_at: ['2026-11-20T10:00'] }],
   ['/run-reopen', { run: ['Mar26'] }],
+  ['/adhoc', {}], ['/adhoc', { status: ['ready'] }],
+  ['/adhoc-invoice', { id: ['7001'], confirm: ['1'] }], ['/adhoc-not-paid', { id: ['7001'] }],
+  ['/adhoc-invoice', { id: ['7002'] }], ['/adhoc-schedule', { id: ['7002'] }],
+  ['/adhoc-schedule', { id: ['7002'], confirm: ['1'], send_at: ['2026-11-20T10:00'] }],
+  ['/adhoc-invoice', { id: ['7099'] }],
 ];
 
 // A request's query from an address's or a form's pairs, every value kept.
@@ -504,6 +586,9 @@ for (const [path, query] of REQUESTS) {
 // Invoices: Mar26's page in its two steps (files still to save, then every file saved).
 for (marStep = 0; marStep < MAR_FILES.length; marStep++) await both('/invoices', { run: ['Mar26'] }, marStep);
 marStep = MAR_FILES.length - 1;
+// Ad-hoc: draft 7001 in its two steps (the meter line's suggestion not worked out, then worked out).
+for (adhocStep = 0; adhocStep < 2; adhocStep++) await both('/adhoc-invoice', { id: ['7001'] }, adhocStep);
+adhocStep = 1;
 
 // Not paid: every record page the drawn Not paid pages link to (a broker's lines, a decision replaced), and the pages
 // those link to, for the people who can record (the others are refused, which is kept too).
@@ -630,6 +715,15 @@ const SAY = {
   retried: sending.RETRIED_MESSAGE, retryNotFailed: sending.RETRY_NOT_FAILED_REFUSAL,
   marked: sending.MARKED_MESSAGE, markAnswer: sending.MARK_ANSWER_REFUSAL, markNotUnknown: sending.MARK_NOT_UNKNOWN_REFUSAL,
   noSuchInvoice: NO_SUCH_INVOICE, noSuchEmail: NO_SUCH_EMAIL,
+  adhocChooseBroker: adhocSay.CHOOSE_BROKER_REFUSAL, adhocCreated: adhocSay.CREATED_MESSAGE,
+  adhocPickLines: adhocSay.PICK_LINES_REFUSAL, adhocLinesAdded1: adhocSay.linesAddedMessage(1),
+  adhocLinesAdded: adhocSay.linesAddedMessage(2).replace('2', '{n}'), adhocNoMeter: adhocSay.NO_METER_REFUSAL,
+  adhocLineAdded: adhocSay.LINE_ADDED_MESSAGE, adhocLineSaved: adhocSay.LINE_SAVED_MESSAGE, adhocLineRemoved: adhocSay.LINE_REMOVED_MESSAGE,
+  adhocBadAmount: ADHOC_SENTENCES.bad_amount, adhocSuggested: adhocSay.suggestedMessage('September26', 1),
+  adhocNothingToSuggest: adhocSay.NOTHING_TO_SUGGEST_MESSAGE, adhocDeleted: adhocSay.DELETED_MESSAGE,
+  adhocIncomplete: ADHOC_SENTENCES.incomplete, adhocPdfAlready: adhocSay.PDF_ALREADY_MESSAGE, adhocPdfMissing: ADHOC_SENTENCES.pdf_missing,
+  adhocScheduled: sending.scheduledMessage('2026-11-20T10:00:00.000Z', 1), adhocMessageGone: MESSAGE_GONE_REFUSAL,
+  adhocBlankWithdraw: adhocSay.BLANK_WITHDRAW_REFUSAL, adhocWithdrawn: adhocSay.withdrawnMessage(0),
 };
 
 // ASCII only, and no "</" or "<!", so the stub is safe inside the page's <script>.

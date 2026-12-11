@@ -65,19 +65,29 @@
 // the pattern is not saved. Retry and It didn't go post their forms; Schedule send's datetime-local box and
 // Reopen's query box survive the sanitiser and post as the browser reads them; Generate goes through its confirm
 // panel. Pages the check opens by address get a link added to the page, as the function would draw it.
+// Ad-hoc invoices and credits (piece 6), as Ada Example (?as=ceadhoc: View and Ad-hoc): the menu is View's Monthly run, then
+// Ad-hoc alone in the Invoices group, with its description as its title; it opens the function's Ad-hoc list from the stub,
+// whose Status filter is a get form; a ready document's Download the PDF sends kind adhoc_pdf and the document (no run)
+// and saves the bytes under the function's name; a draft whose meter line has no suggestion yet has its Work out
+// suggestions form (data-ce-continue) pressed once by itself, and the next page, with no such form, stops it; a typed
+// amount that is not a plain number is refused in place; Pick lines from Not paid posts the ticked line under
+// adhoc_lines_add and goes back to the draft. ?as=admin sees Ad-hoc after Invoices.
 (() => {
   const PAGES = ["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker",
     "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job",
-    "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record", "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen"];
+    "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record", "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",
+    "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule"];
   const REFUSAL = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
-  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away.";
+  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away.";
   const NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
   const WORKBOOK_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FILE_NOTE = "Both exports are of the whole run, not of the filter on screen, and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
   const FINANCE_DESC = "Each line's commission recomputed from the source data and set against the run, worst difference first, for Finance to agree or query.";
   const FINALISE_DESC = "Shows whether the run can be approved, what is blocking it and where each item is fixed, and approves it when nothing is.";
   const MENU_RUN = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Not paid", "Runs", "Availability"];
-  const MENU_ALL = [...MENU_RUN, "Invoices", "Invoices"];
+  // The first "Invoices" is the group's header, the second its Invoices item; Ad-hoc sits under the same header.
+  const MENU_INVOICES = [...MENU_RUN, "Invoices", "Invoices"];
+  const MENU_ALL = [...MENU_INVOICES, "Ad-hoc"];
   const INVOICES_DESC = "The run's broker invoices and their total, set against the Finance file's payable total for the same run.";
   const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
   const HOSTILE = "<img src=x onerror=alert(1)>";
@@ -125,7 +135,7 @@
     check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") < tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices and Ad-hoc", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
     check("Finance checks and Finalise carry the laptop's descriptions", menu("finance") && menu("finance").title === FINANCE_DESC && menu("finalise").title === FINALISE_DESC && !menu("lines").hasAttribute("title"));
     check("Runs is marked", current() && current().item === "runs");
     check("the heading is the tool's", text("#ce > h1") === "Commission Engine");
@@ -803,7 +813,7 @@
   async function ceinvoice() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, then Invoices in its own group", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is the whole Monthly run, then Invoices in its own group", JSON.stringify(side) === JSON.stringify(MENU_INVOICES), JSON.stringify(side));
     check("Invoices carries the laptop's description as its title", !!menu("invoices") && menu("invoices").title === INVOICES_DESC, menu("invoices") && menu("invoices").title);
     // The newest run (June26, a draft): no invoices, nothing to generate, nothing to save, nothing sent by itself.
     menu("invoices").click();
@@ -1014,6 +1024,98 @@
     } finally { saves3.stop(); delete window.__stub.delay.file; window.__stub.invoiceBatches.Mar26 = 1; }
     check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
   }
+  // ---------- Ad-hoc invoices and credits (piece 6)
+  const ADHOC_DESC = "Ad-hoc invoices and credits for one broker, paid separately from the monthly run.";
+  const ADHOC_CRUMB = "Commission Engine / Invoices / Ad-hoc";
+  const SUGGESTED = "Suggestions worked out for September26: 1 line.";
+  const BAD_AMOUNT = "Amounts are plain numbers with up to two decimal places, for example 125.40 or -60.00.";
+  const suggestActs = () => acts().filter((a) => a.action === "adhoc_suggest");
+  async function ceadhoc() {
+    if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
+    const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
+    check("the side menu is View's Monthly run, then Ad-hoc in the Invoices group", JSON.stringify(side) === JSON.stringify([...MENU_RUN, "Invoices", "Ad-hoc"]), JSON.stringify(side));
+    check("Ad-hoc carries its description as its title, and Invoices is not offered", !!menu("adhoc") && menu("adhoc").title === ADHOC_DESC && !menu("invoices"), menu("adhoc") && menu("adhoc").title);
+    // The list: every invented document, newest made first, with the New ad-hoc invoice form.
+    menu("adhoc").click();
+    await until(() => heading() === "Ad-hoc invoices" && settled());
+    check("Ad-hoc opens the function's list under its own item", heading() === "Ad-hoc invoices" && current().item === "adhoc" && text("#crumb") === ADHOC_CRUMB &&
+      JSON.stringify(lastCall().args) === '{"path":"/adhoc","query":{}}', heading() + " / " + text("#crumb"));
+    check("the list draws both invented documents from the stub, and the New ad-hoc invoice form", $$("#ce .ce-table tbody tr").length === 2 &&
+      !!link("/adhoc-invoice?id=7001") && !!link("/adhoc-invoice?id=7002") && !!$('#ce form[method="post"][action="/adhoc-create"]') && acts().length === 0,
+      text("#ce .ce-body").slice(0, 300));
+    // The Status filter is a get form: Show asks for the page with every field.
+    const status = $('#ce form[method="get"][action="/adhoc"] select[name="status"]');
+    if (status) {
+      status.value = "ready";
+      $$("#ce button").find((b) => b.textContent === "Show").click();
+      await until(() => lastCall().args.query.status && settled());
+      check("Show asks for the list with the filter's fields, and the ready document alone is listed", JSON.stringify(lastCall().args.query) === '{"broker":[""],"meter":[""],"status":["ready"]}' &&
+        $$("#ce .ce-table tbody tr").length === 1 && !!link("/adhoc-invoice?id=7002"), JSON.stringify(lastCall().args.query));
+    } else check("the list has a Status filter", false);
+
+    // A ready document: Download the PDF names the document and no run, and saves the bytes under the function's name.
+    link("/adhoc-invoice?id=7002").click();
+    await until(() => heading() === "Ad-hoc invoice 7002" && settled());
+    check("a ready document opens under Ad-hoc", heading() === "Ad-hoc invoice 7002" && current().item === "adhoc", heading());
+    const pdf = $('#ce button[data-ce-file="adhoc_pdf"]');
+    const saves = catchSaves();
+    try {
+      if (pdf) {
+        const n = fileCalls().length;
+        pdf.click();
+        await until(() => saves.saved.length === 1 && settled() && !$$("#ce button[data-ce-file]").some((b) => b.disabled));
+        const fc = lastFile(), s = saves.saved[0];
+        check("Download the PDF asks the file op for adhoc_pdf with the document and no run", fileCalls().length === n + 1 && sorted(fc.args) === sorted({ kind: "adhoc_pdf", adhoc: "7002" }), JSON.stringify(fc && fc.args));
+        check("it is saved under the function's name as application/pdf, byte for byte", s && s.name === "AdHoc-EX31-Nov26.pdf" && s.blob && s.blob.type === "application/pdf" &&
+          sameBytes(await bytesOf(s.blob), fromBase64(fc.answer.file.base64)), JSON.stringify(s && { name: s.name, type: s.blob && s.blob.type }));
+      } else check("a ready document with its PDF saved offers Download the PDF", false, text("#ce .ce-body").slice(0, 300));
+    } finally { saves.stop(); }
+
+    // A draft whose meter line has no suggestion yet: Work out suggestions is pressed once by itself; the next page has none.
+    follow("/adhoc-invoice?id=7001");
+    await until(() => heading() === "Ad-hoc invoice 7001");
+    const drawnAt = performance.now();
+    const form = $("#ce form[data-ce-continue]");
+    check("the draft is drawn with the Work out suggestions continue form", !!form && form.getAttribute("action") === "/adhoc-suggest" && form.textContent.trim() === "Work out suggestions", text("#ce .ce-body").slice(0, 300));
+    await until(() => suggestActs().length === 1 && msg() === SUGGESTED && settled());
+    await sleep(1500);
+    const first = suggestActs()[0];
+    check("the form is submitted once by itself, about 300 ms after the page drew, as adhoc_suggest with the document's pin", suggestActs().length === 1 && first &&
+      sorted(Object.keys(first.args.fields)) === sorted(["id", "seen"]) && first.args.fields.id[0] === "7001" && /^2026-11-12T09:05:00\.123456/.test(first.args.fields.seen[0]) &&
+      first.at - drawnAt >= 250, JSON.stringify(first && first.args) + " " + (first && first.at - drawnAt));
+    check("the next page carries no continue form and shows the worked-out suggestion, so nothing more is sent", heading() === "Ad-hoc invoice 7001" && !$("#ce form[data-ce-continue]") &&
+      msg() === SUGGESTED && !refused() && suggestActs().length === 1 && /£42\.10/.test(text("#ce .ce-body")), msg());
+
+    // A typed amount that is not a plain number is refused in place, with the function's sentence.
+    const set = $('#ce form[method="post"][action="/adhoc-line-set"]');
+    if (set) {
+      set.querySelector('input[name="amount"]').value = "£12";
+      const n = acts().length;
+      $$("button", set).find((b) => b.textContent === "Save").click();
+      await until(() => acts().length > n && refused() && settled());
+      check("Save posts adhoc_line_set with the line and the amount as typed, and a bad amount is refused in place", lastAct().action === "adhoc_line_set" &&
+        lastAct().args.fields.amount[0] === "£12" && !!lastAct().args.fields.line[0] && msg() === BAD_AMOUNT && heading() === "Ad-hoc invoice 7001", msg() + " " + JSON.stringify(lastAct().args));
+    } else check("the draft's lines carry the Save form", false);
+
+    // Pick lines from Not paid: the ticked line posts under adhoc_lines_add (the /adhoc-not-paid post path), then the draft.
+    const pick = link("/adhoc-not-paid?id=7001");
+    if (pick) {
+      pick.click();
+      await until(() => heading() === "Ad-hoc invoice 7001: pick from Not paid" && settled());
+      const tick = $('#ce form[method="post"][action="/adhoc-not-paid"] input[type="checkbox"][name="line"]');
+      check("the picker opens under Ad-hoc with the broker's free Not paid line", !!tick && current().item === "adhoc", text("#ce .ce-body").slice(0, 300));
+      if (tick) {
+        tick.click();
+        const n = acts().length;
+        $$("#ce button").find((b) => b.textContent === "Add the ticked lines").click();
+        await until(() => acts().length > n && heading() === "Ad-hoc invoice 7001" && settled());
+        const f = lastAct().args.fields;
+        check("Add the ticked lines posts adhoc_lines_add with the decision and the line, and goes back to the draft", lastAct().action === "adhoc_lines_add" &&
+          f.not_paid[0] === "9001" && JSON.stringify(f.line) === '["501"]' && f.id[0] === "7001" && msg() === "1 line added.", msg() + " " + JSON.stringify(f));
+      }
+    } else check("the draft links to Pick lines from Not paid", false);
+    check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
+  }
   async function ceapprove() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
@@ -1109,5 +1211,5 @@
     check("signing out stops the asks", jobCalls("/build-job", "42").length >= 2 && pageCalls().length === after && !$("#ce"), after + " then " + pageCalls().length);
   }
 
-  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : as === "ceinvoice" ? ceinvoice() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
+  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : as === "ceinvoice" ? ceinvoice() : as === "ceadhoc" ? ceadhoc() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
 })();

@@ -18,7 +18,9 @@
    Piece 5: the three invoice downloads (invoice-downloads.ts) are {name, type, base64} too, decoded straight into
    bytes as the Finance file is: the invoice's stored PDF (application/pdf), its stored backing workbook (the workbook
    type) and an email as .eml (message/rfc822). The name must match INVOICE_NAME (letters, digits, _ or -, then .pdf,
-   .xlsx or .eml), with the extension of its kind, and the type must be its kind's.
+   .xlsx or .eml), with the extension of its kind, and the type must be its kind's. Piece 6: an ad-hoc document's
+   stored PDF (adhoc_pdf, invoice-downloads.ts) is the same, named <reference>.pdf (AdHoc-<prefix>-<Mon><yy>[-n]) as
+   application/pdf.
    Anything else in the answer is not saved: the page says the answer was unexpected. */
 (function (root) {
   "use strict";
@@ -41,6 +43,7 @@
     invoice_pdf: { ext: "pdf", type: "application/pdf" },
     invoice_report: { ext: "xlsx", type: WORKBOOK_TYPE },
     invoice_eml: { ext: "eml", type: "message/rfc822" },
+    adhoc_pdf: { ext: "pdf", type: "application/pdf" },
   };
   // A sheet name Excel takes: 1 to 31 characters, none of : \ / ? * [ ].
   const SHEET = /^[^:\\/?*[\]]{1,31}$/;
