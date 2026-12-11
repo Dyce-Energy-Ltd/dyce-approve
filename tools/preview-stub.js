@@ -1000,7 +1000,7 @@
     prep.emails.forEach(function (e, k) {
       mrMessages.push({ message_id: mrNextMessage++, batch_id: b.batch_id, intended_to: e.to, actual_to: MR_REDIRECT || e.to, subject: e.subject,
         status: ref ? "queued" : (k === 1 ? "failed" : "sent"), sent_at: ref || k === 1 ? null : at, error: !ref && k === 1 ? "Demo error: the address was refused." : null,
-        bounced: !ref && k === 2, meters: e.meters, html: mrHtml(me, e.meters) });
+        bounced: !ref && k === 2, delivered: !ref && k === 0, meters: e.meters, html: mrHtml(me, e.meters) });
     });
     return b;
   }
@@ -1037,14 +1037,15 @@
         return { batch_id: b.batch_id, requested_by_name: (person(b.requested_by) || {}).display_name || b.requested_by, requested_at: b.requested_at,
           email_count: b.email_count, meter_count: mrMessages.filter(function (m) { return m.batch_id === b.batch_id; }).reduce(function (n, m) { return n + m.meters.length; }, 0),
           skipped_count: b.skipped.length, sent: count(b, function (m) { return m.status === "sent"; }), failed: count(b, function (m) { return m.status === "failed"; }),
-          queued: count(b, function (m) { return m.status === "queued" || m.status === "sending"; }), bounced: count(b, function (m) { return m.bounced; }) };
+          queued: count(b, function (m) { return m.status === "queued" || m.status === "sending"; }), bounced: count(b, function (m) { return m.bounced; }),
+          delivered: count(b, function (m) { return m.delivered; }) };
       });
     }
     if (action === "mr_batch") {
       if (!mrBatches.some(function (b) { return String(b.batch_id) === String(args.batch_id); })) refuse("Not found.");
       return mrMessages.filter(function (m) { return String(m.batch_id) === String(args.batch_id); }).map(function (m) {
         return { message_id: m.message_id, intended_to: m.intended_to, actual_to: m.actual_to, subject: m.subject, status: m.status, sent_at: m.sent_at,
-          error: m.error, bounced: m.bounced, meters: m.meters };
+          error: m.error, bounced: m.bounced, delivered: m.delivered, meters: m.meters };
       });
     }
     if (action === "mr_view") {

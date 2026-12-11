@@ -79,10 +79,17 @@
         return;
       }
       if (k !== loadSeq || !onView(n, s0)) return;
-      if (read.missing.length) {
-        const names = read.missing.map(heading);
-        const list = names.length === 1 ? `a column headed ${names[0]}` : `columns headed ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-        say(p.msg, `The header row needs ${list}. Nothing was checked.`, true);
+      // A missing column, or two columns under the heading a field would be taken from: stopped here,
+      // with nothing checked.
+      const ambiguous = read.ambiguous || [];
+      if (read.missing.length || ambiguous.length) {
+        const words = ambiguous.map((h) => `Two columns are headed ${h}: keep one and load the file again.`);
+        if (read.missing.length) {
+          const names = read.missing.map(heading);
+          const list = names.length === 1 ? `a column headed ${names[0]}` : `columns headed ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+          words.push(`The header row needs ${list}.`);
+        }
+        say(p.msg, `${words.join(" ")} Nothing was checked.`, true);
         return;
       }
       if (!read.rows.length) { say(p.msg, "The sheet has no rows under its header row.", true); return; }
@@ -186,7 +193,14 @@
         if (s0 !== sess || (err && err.signedOut)) return;
         if (onView(n, s0)) { say(p.progress, `${explain(err)} Pressing Send again cannot send the same emails twice.`, true); p.send.disabled = false; }
       } finally {
-        if (s0 === sess) { sending = false; if (p.file) p.file.disabled = false; }
+        if (s0 === sess) {
+          sending = false;
+          if (p.file) p.file.disabled = false;
+          // The person moved away while it was on its way and is on New send again: that view was
+          // drawn while sending, so it is drawn again from what is known now (the sent line, or Send
+          // on again after a failure), with the picker on.
+          if (!onView(n, s0) && live() && parts && parts.file && upload === u) { parts.file.disabled = false; drawCheck(); }
+        }
       }
     }
     function sentLine() {
@@ -223,12 +237,12 @@
       body.textContent = "";
       if (!recent.length) { body.append(el("div", { class: "empty", text: "No meter read sends yet." })); return; }
       const num = (v) => el("td", { class: "n", text: String(v == null ? 0 : v) });
-      body.append(table("mr-recent", [["When"], ["Sent by"], ["Emails", "n"], ["Meters", "n"], ["Rows left out", "n"], ["Sent", "n"], ["Queued", "n"], ["Failed", "n"], ["Bounced", "n"]],
+      body.append(table("mr-recent", [["When"], ["Sent by"], ["Emails", "n"], ["Meters", "n"], ["Rows left out", "n"], ["Sent", "n"], ["Delivered", "n"], ["Queued", "n"], ["Failed", "n"], ["Bounced", "n"]],
         recent.map((b) => {
           const open = el("button", { type: "button", class: "mr-link", "data-batch": String(b.batch_id), "aria-expanded": String(!!batch && batch.id === b.batch_id), text: when(b.requested_at) });
           const tr = el("tr", { class: batch && batch.id === b.batch_id ? "mr-open" : null },
             el("td", { class: "mr-when" }, open), el("td", { text: String(b.requested_by_name || "") }),
-            num(b.email_count), num(b.meter_count), num(b.skipped_count), num(b.sent), num(b.queued), num(b.failed), num(b.bounced));
+            num(b.email_count), num(b.meter_count), num(b.skipped_count), num(b.sent), num(b.delivered), num(b.queued), num(b.failed), num(b.bounced));
           open.addEventListener("click", (e) => { e.stopPropagation(); openBatch(b); });
           tr.addEventListener("click", () => openBatch(b));
           return tr;
@@ -270,6 +284,7 @@
           const to = el("td", { class: "mr-to" }, ...breakAt(m.intended_to));
           if (m.actual_to && m.actual_to !== m.intended_to) to.append(el("div", { class: "mr-went" }, "went to ", ...breakAt(m.actual_to)));
           const status = el("td", {}, el("span", { class: "state", text: STATUS[m.status] || String(m.status || "") }));
+          if (m.delivered) status.append(" ", el("span", { class: "state", text: "Delivered" }));
           if (m.bounced) status.append(" ", el("span", { class: "state", text: "Bounced" }));
           if (m.error) status.append(el("div", { class: "mr-error", text: String(m.error) }));
           const viewBtn = el("button", { type: "button", class: "btn ghost small", "data-message": String(m.message_id), text: "View" });

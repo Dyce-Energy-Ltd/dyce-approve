@@ -10,16 +10,19 @@
 // customer in them is invented (example.com addresses, MPXNs starting 99, Demo addresses).
 //
 // ?as=admin: the tab and its two menu items; a sheet missing its email column is stopped with a message
-// naming it and nothing is checked; a sheet over 500 rows shows the database's sentence; a sheet with no
+// naming it and nothing is checked, and so is a sheet with two columns headed Email; a sheet over 500 rows shows the database's sentence; a sheet with no
 // usable row shows the reasons and no Send; then a sheet with the headers in another order and spaced, an
 // extra column, a 13-digit MPAN typed as a number (shown as 9.91E+12), a two-address cell, a trailing space,
 // a blank row and the same customer in two cases: one mr_check with the full digits and the sheet's row
 // numbers, the emails (one for both cases), the rows left out with their reasons, the testing banner and
 // the first email in a sandboxed frame; Send asks once, is off from the press, a refusal lets it be
 // pressed again with the same client_ref, and after the send it stays off. Recent sends lists the new
-// send; a row opens mr_batch and View opens mr_view in a sandboxed frame; sign-out leaves no customer
-// value in the page. ?as=admin&mrredirect=off: no banner. ?as=mrsend: the one tab. ?as=viewer: no Meter
-// Reads tab and no mr_ call.
+// send with its counts, Delivered among them; a row opens mr_batch (Sent Delivered, Sent Bounced) and
+// View opens mr_view in a sandboxed frame; sign-out leaves no customer value in the page.
+// ?as=admin&mrredirect=off: no banner. ?as=mrsend: the one tab; then a send that fails and one that
+// goes while the person is on Recent sends and back on New send: New send shows the outcome when the
+// answer comes (Send on again after the failure, the sent line after the send) with the picker on.
+// ?as=viewer: no Meter Reads tab and no mr_ call.
 if (typeof window === "undefined") {
   // ---------- node: build the check page and run it in a headless Chromium.
   const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process"), url = require("url");
@@ -126,6 +129,13 @@ if (typeof window === "undefined") {
     check("a sheet with no email column is stopped with a message naming it", refusal() === "The header row needs a column headed email address. Nothing was checked.", refusal());
     check("and nothing is checked", calls("mr_check").length === 0, calls("mr_check").length);
 
+    // Two columns under the heading the email would be taken from: stopped the same way.
+    pick([["MPAN", "Address", "Email", " email "], ["9900000000001", "1 Demo Street", "a@example.com", "b@example.com"]], "two-emails.xlsx");
+    await until(() => /^Two columns/.test(refusal()));
+    check("a sheet with two columns headed Email is stopped with a message naming the heading",
+      refusal() === "Two columns are headed Email: keep one and load the file again. Nothing was checked.", refusal());
+    check("and nothing is checked for it either", calls("mr_check").length === 0, calls("mr_check").length);
+
     // Over 500 rows: the database's sentence, as it says it.
     const many = [["MPXN", "Address", "Email"]];
     for (let k = 0; k < 501; k++) many.push(["99" + String(k).padStart(11, "0"), "Demo Street", "x@example.com"]);
@@ -214,14 +224,19 @@ if (typeof window === "undefined") {
     const rows = $$("#mr .mr-recent tbody tr");
     check("the new send first, then the earlier one", rows.length === 2, rows.length);
     const first = rows[0] ? [...rows[0].children].map(txt) : [];
+    check("the counts' headings, Delivered among them", $$("#mr .mr-recent thead th").map(txt).slice(2).join(",") === "Emails,Meters,Rows left out,Sent,Delivered,Queued,Failed,Bounced",
+      $$("#mr .mr-recent thead th").map(txt).join(","));
     check("its date as DD/MM/YYYY HH:MM, who sent it and its counts", /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(first[0]) && first[1] === "Admin Example"
-      && first.slice(2).join(",") === "2,3,2,0,2,0,0", JSON.stringify(first));
+      && first.slice(2).join(",") === "2,3,2,0,0,2,0,0", JSON.stringify(first));
+    const earlier = rows[1] ? [...rows[1].children].map(txt) : [];
+    check("the earlier send's counts: two sent, one of them delivered, one failed, one bounced", earlier.slice(2).join(",") === "3,4,1,2,1,0,1,1", JSON.stringify(earlier));
     check("the earlier send, in London time", rows[1] && txt(rows[1].children[0]) === "10/12/2026 09:15", rows[1] ? txt(rows[1].children[0]) : "none");
     rows[1].children[3].click();
     await until(() => $("#mr .mr-batch tbody tr"));
     check("a row opens mr_batch", calls("mr_batch").length === 1 && String(calls("mr_batch")[0].args.batch_id) === String(rc[1].answer.result[1].batch_id), JSON.stringify(calls("mr_batch").map((c) => c.args)));
     const br = $$("#mr .mr-batch tbody tr").map((tr) => [...tr.children].map(txt));
     check("each email: to, meters, subject, status and when", br.length === 3 && br[1][3].startsWith("Failed") && /Demo error/.test(br[1][3]) && br[2][3] === "Sent Bounced" && br[1][4] === "–", JSON.stringify(br));
+    check("a delivered email says so, in words", br[0] && br[0][3] === "Sent Delivered", JSON.stringify(br[0]));
     check("where it went, while testing", redirectOff ? !$("#mr .mr-went") : $$("#mr .mr-went").length === 3 && txt($("#mr .mr-went")) === `went to ${REDIRECT}`, txt($("#mr .mr-went")));
     $$("#mr .mr-batch button[data-message]")[0].click();
     await until(() => $("#mrView iframe"));
@@ -245,6 +260,32 @@ if (typeof window === "undefined") {
   async function oneTab() {
     await until(() => $("#mrFile"));
     check("Send alone: the one tab", $$("#tabs button[data-tool]").map((b) => b.dataset.tool).join() === "meter_reads", $$("#tabs button[data-tool]").map((b) => b.dataset.tool).join());
+
+    // Away and back while mr_send is on its way: New send is drawn again when the answer comes.
+    const away = async () => {
+      menu("recent").click();
+      await until(() => $("#mr .mr-recent"));
+      menu("new").click();
+      await until(() => $("#mrSend"));
+    };
+    window.__stub.delay.mr_send = 1500;
+    pick([["MPXN", "Address", "Email"], ["9900000000201", "1 Demo Road", "mia.customer@example.com"]], "away.xlsx");
+    await until(() => $("#mrSend"));
+    window.__stub.mrFailNext = true;
+    $("#mrSend").click(); $("#mrYes").click();
+    await away();
+    check("back on New send while sending: Send and the picker are off", $("#mrSend").disabled && $("#mrFile").disabled);
+    await until(() => !$("#mrSend").disabled, 200);
+    check("after the failure, Send is on again and the picker too", !$("#mrSend").disabled && !$("#mrFile").disabled,
+      `send ${$("#mrSend").disabled}, file ${$("#mrFile").disabled}`);
+    $("#mrSend").click(); $("#mrYes").click();
+    await away();
+    await until(() => /^Queued/.test(txt($("#mrProgress"))), 200);
+    check("after the send, New send shows the sent line with Send off and the picker on",
+      /^Queued 1 email\./.test(txt($("#mrProgress"))) && $("#mrSend").disabled && !$("#mrFile").disabled,
+      `${txt($("#mrProgress"))} | send ${$("#mrSend").disabled}, file ${$("#mrFile").disabled}`);
+    check("one reference for both presses", calls("mr_send").length === 2 && calls("mr_send")[0].args.client_ref === calls("mr_send")[1].args.client_ref,
+      calls("mr_send").length);
   }
 
   async function viewer() {
