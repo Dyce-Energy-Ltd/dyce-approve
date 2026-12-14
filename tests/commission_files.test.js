@@ -138,7 +138,9 @@ test("a Finance file answer that is not the function's shape is not saved", () =
 const INVOICE_ANSWERS = {
   invoice_pdf: { name: "EXAMPLEMar26.pdf", type: "application/pdf", base64: Buffer.from("%PDF-1.7 invented\n").toString("base64") },
   invoice_report: { name: "EXAMPLEMar26.xlsx", type: SPINE_WORKBOOK_TYPE, base64: Buffer.from("PK invented").toString("base64") },
-  invoice_eml: { name: "EXAMPLEMar26.eml", type: "message/rfc822", base64: Buffer.from("Subject: invented\r\n\r\nx\r\n").toString("base64") },
+  invoice_eml: { name: "EXAMPLEMar26.eml", type: "message/rfc822", base64: Buffer.from("Subject: invented\r\n\r\nx\r\n").toString("base64") },  // Piece 6: an ad-hoc document's saved PDF (invoice-downloads.ts adhoc_pdf), named <reference>.pdf, its reference
+  // AdHoc-<prefix>-<Mon><yy>[-n] (adhoc.ts adhocReference). Invented.
+  adhoc_pdf: { name: "AdHoc-EXAMPLE-Nov26-2.pdf", type: "application/pdf", base64: Buffer.from("%PDF-1.7 invented ad-hoc\n").toString("base64") },
 };
 
 test("the download name pattern is the ruling's", () => {
@@ -175,4 +177,7 @@ test("an invoice download whose name breaks the pattern is not saved", () => {
   refuses("invoice_pdf", { name: "EXAMPLEMar26.eml" });
   refuses("invoice_report", { name: "EXAMPLEMar26.pdf" });
   refuses("invoice_eml", { name: "EXAMPLEMar26.xlsx" });
+  refuses("adhoc_pdf", { name: "AdHoc-EXAMPLE-Nov26.eml" });
+  refuses("adhoc_pdf", { name: "AdHoc-EXAMPLE-Nov26.xlsx" });
+  refuses("adhoc_pdf", { type: "message/rfc822" });
 });

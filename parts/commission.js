@@ -70,6 +70,17 @@
   // the person moves (ceGen) or signs out, and after CONTINUE_MAX rounds since the page was opened, which the message
   // line then says. Every email goes to Phil only: nothing here sends one or changes who it goes to; the function
   // checks the tick and the invoicing switch on every call.
+  //
+  // Piece 6 (ad-hoc invoices and credits, plan 2026-12-11-commission-piece-6). Ad-hoc (/adhoc, the list with its
+  // filters and New ad-hoc invoice), one document (/adhoc-invoice, with ?confirm=1 its Make ready panel, a get form),
+  // Pick lines from Not paid (/adhoc-not-paid) and Schedule send (/adhoc-schedule, its Check a get form carrying the
+  // datetime-local send_at) are pages under the menu item adhoc, which opens with the Ad-hoc tick. Their forms post
+  // the fourteen ad-hoc actions, each at /adhoc-<name> but adhoc_lines_add, which posts to /adhoc-not-paid; /adhoc-not-paid
+  // and /adhoc-schedule are pages and post paths both. A ready document's Download the PDF (data-ce-file adhoc_pdf,
+  // with data-adhoc, the document, and no data-run) goes through the same file op and Blob save. While a draft's meter
+  // line has no suggestion the page draws Work out suggestions marked data-ce-continue, pressed by keepSaving as Save
+  // the remaining files is, one month a round. Every email goes to Phil only; the function checks the tick and the
+  // adhoc switch on every call.
   // Inlined into hub.html's script by build.py (the COMMISSION_JS include), so it uses the hub's token, me,
   // gen, where, TOOLS, ticks, el, $, say, explain, showSignIn, setCrumb, keepWhere, dvSanitise, CE_FINANCE_FILE,
   // PR_XLSX and CeFiles.
@@ -77,20 +88,24 @@
     const CE_ENDPOINT = "https://rlpnbwjppylhcpybpqim.supabase.co/functions/v1/commission-engine";
     // The function's pages (core.ts PAGE_PIECE). A link or form to any other address is not followed.
     const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job", "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record",
-      "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen"]);
+      "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",
+      "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule"]);
     // A form that posts is an act call; its path names the action. /uplift, /check-billing, /not-paid-withdraw,
-    // /invoice-files, /send-cancel, /send-retry and /send-mark are form actions only, never pages.
+    // /invoice-files, /send-cancel, /send-retry, /send-mark and the ad-hoc paths but /adhoc-not-paid and /adhoc-schedule
+    // are form actions only, never pages.
     const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker", "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load", "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise",
       "/not-paid": "not_paid", "/not-paid-withdraw": "not_paid_withdraw",
-      "/invoice-generate": "generate", "/invoice-files": "invoice_files", "/send-schedule": "schedule", "/send-cancel": "send_cancel", "/run-reopen": "reopen", "/send-retry": "send_retry", "/send-mark": "send_mark" };
+      "/invoice-generate": "generate", "/invoice-files": "invoice_files", "/send-schedule": "schedule", "/send-cancel": "send_cancel", "/run-reopen": "reopen", "/send-retry": "send_retry", "/send-mark": "send_mark",
+      "/adhoc-create": "adhoc_create", "/adhoc-not-paid": "adhoc_lines_add", "/adhoc-meter-add": "adhoc_meter_add", "/adhoc-line-set": "adhoc_line_set", "/adhoc-line-remove": "adhoc_line_remove", "/adhoc-suggest": "adhoc_suggest", "/adhoc-delete": "adhoc_delete", "/adhoc-ready": "adhoc_ready", "/adhoc-pdf": "adhoc_pdf", "/adhoc-schedule": "adhoc_schedule", "/adhoc-send-cancel": "adhoc_send_cancel", "/adhoc-send-retry": "adhoc_send_retry", "/adhoc-send-mark": "adhoc_send_mark", "/adhoc-withdraw": "adhoc_withdraw" };
     // The side menu item each page sits under, and the page each item opens.
     const ITEM = { "/runs": "runs", "/run": "runs", "/lines": "lines", "/line": "lines", "/exceptions": "exceptions",
       "/decisions": "decisions", "/decision": "decisions", "/decide": "lines", "/set-broker": "exceptions",
       "/choose-broker": "exceptions", "/resolve": "exceptions", "/availability": "availability", "/availability-month": "availability",
       "/build-job": "availability", "/load-job": "availability", "/finance": "finance", "/finance-check": "finance", "/finalise": "finalise",
       "/not-paid": "not_paid", "/not-paid-record": "not_paid",
-      "/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices" };
-    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid", invoices: "/invoices" };
+      "/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices",
+      "/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc" };
+    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc" };
     // What the function counts as blank in a reason (pystr.ts BLANK_CHARACTERS, the laptop's
     // decisions.BLANK_CHARACTERS), and the laptop's sentence for a No without one (deciding.ts).
     const BLANK = " \u00a0\t\r\n";
@@ -161,7 +176,7 @@
       const msg = el("div", { class: "msg", role: "status", "aria-live": "polite", hidden: true });
       const body = el("section", { class: "ce-body" });
       const r = el("div", { id: "ce" }, el("h1", {}, "Commission ", el("em", { text: "Engine" })), msg, body,
-        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away." }));
+        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away." }));
       parts = { msg, body };
       r.addEventListener("click", onClick);
       r.addEventListener("auxclick", (e) => { const a = e.target.closest("a"); if (a && body.contains(a)) e.preventDefault(); });
@@ -401,10 +416,12 @@
       return null;
     }
 
-    // ---------- saving the invoice files by itself (piece 5, pre-flight ruling F10)
+    // ---------- saving the invoice files by itself (piece 5, pre-flight ruling F10), and working out the ad-hoc
+    // suggestions by itself (piece 6), through the same continue form
     const CONTINUE_MAX = 40;
     const CONTINUE_AFTER = 300;
     const STOPPED_SAVING = "This page stopped saving the files by itself after 40 rounds. Press Save the remaining files to go on.";
+    const STOPPED_SUGGESTING = "This page stopped working out suggestions by itself after 40 rounds. Press Work out suggestions to go on.";
     // After a page draws: its data-ce-continue form submitted once more, CONTINUE_AFTER later, through onSubmit and
     // act() as a press would be. Not after a refused or unanswered round (after.refused), not while the message line
     // shows an error, and not past CONTINUE_MAX rounds since the page was opened. While a download is on its way the
@@ -412,7 +429,11 @@
     function keepSaving(after) {
       const f = parts.body.querySelector("form[data-ce-continue]");
       if (!f || (after && after.refused) || parts.msg.classList.contains("refused")) return;
-      if (rounds >= CONTINUE_MAX) { say(parts.msg, [parts.msg.textContent, STOPPED_SAVING].filter(Boolean).join(" ")); return; }
+      if (rounds >= CONTINUE_MAX) {
+        const stopped = f.getAttribute("action") === "/adhoc-suggest" ? STOPPED_SUGGESTING : STOPPED_SAVING;
+        say(parts.msg, [parts.msg.textContent, stopped].filter(Boolean).join(" "));
+        return;
+      }
       const n = ceGen;
       const press = () => {
         saving = null;
@@ -460,16 +481,18 @@
       const a = el("a", { href: url, download: f.name }); document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
-    // Piece 5: the Invoices page's buttons, and the field each sends from its data- attribute.
-    const FILE_ID = { invoice_pdf: "invoice", invoice_report: "invoice", invoice_eml: "message" };
-    // One download: the file op for the button's run (and, for an invoice file, its invoice or email), then the
-    // bytes saved. The page stays as it is; a refusal shows its sentence. An answer that arrives after a move is
+    // Piece 5: the Invoices page's buttons, and the field each sends from its data- attribute; piece 6: the ad-hoc
+    // document's PDF, which sends its document (data-adhoc) and no run.
+    const FILE_ID = { invoice_pdf: "invoice", invoice_report: "invoice", invoice_eml: "message", adhoc_pdf: "adhoc" };
+    // One download: the file op for the button's run (and, for an invoice file, its invoice or email; for the ad-hoc
+    // PDF, its document alone), then the bytes saved. The page stays as it is; a refusal shows its sentence. An answer that arrives after a move is
     // dropped (ceGen is not bumped here, so the page shown is not dropped by it).
     async function download(b) {
       const kind = b.getAttribute("data-ce-file"), run = b.getAttribute("data-run");
       const idName = Object.hasOwn(FILE_ID, kind) ? FILE_ID[kind] : null;
-      if ((kind !== "workbook" && kind !== "finance" && !idName) || !run) return;
-      const fields = { kind, run };
+      const runless = kind === "adhoc_pdf";
+      if ((kind !== "workbook" && kind !== "finance" && !idName) || (!runless && !run)) return;
+      const fields = runless ? { kind } : { kind, run };
       if (idName) {
         const id = b.getAttribute("data-" + idName);
         if (!id) return;
