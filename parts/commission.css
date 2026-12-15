@@ -3,8 +3,9 @@
    (line/grid.css, filter_box.html, exceptions_page.html) where they say how a thing should look:
    a negative figure is ink and ExtraBold, not a colour; an unpriced line is the words, muted; the
    filter box sits beside the list and goes above it when the page is narrow. The status tokens are
-   the Dyce dashboard tokens, used only on state badges, each with its word. Magenta is a rule, a
-   figure or a 24px heading only. */
+   the Dyce dashboard tokens, used on state badges, each with its word, and
+   also on the Home outcome chart, each named in its legend and in the figures table beneath it.
+   Magenta is a rule, a figure or a 24px heading only, and never in a chart. */
 #ce {
   --status-ok: #187244; --status-ok-wash: #E2F3E9; --status-ok-edge: #A5CCB8;
   --status-warn: #8A5A00; --status-warn-wash: #FDEFCF; --status-warn-edge: #DAC291;
@@ -215,6 +216,22 @@
 #ce .ce-fixes-title { margin: 0; }
 #ce .ce-fix { margin: 0; padding-left: 14px; font-size: 14px; line-height: 22px; }
 #ce .ce-fix-note { color: var(--muted); }
+
+/* Home (piece 8): the two charts by month and the outcome legend. The function draws them as SVG with ce-chart-* classes
+   and no colour of its own (home-charts.ts); they are coloured here from tokens: navy columns, grey rules, muted labels,
+   and the three outcomes in the status tokens (Home is a status page), each named in the legend and the figures table.
+   No magenta. */
+#ce svg.ce-chart { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 0 10px; }
+#ce .ce-chart-bar { fill: var(--brand-navy); }
+#ce .ce-chart-no { fill: var(--status-critical); }
+#ce .ce-chart-yes { fill: var(--status-ok); }
+#ce .ce-chart-maybe { fill: var(--status-warn); }
+#ce .ce-chart-grid { stroke: var(--hairline); stroke-width: 1; }
+#ce .ce-chart-axis { stroke: var(--hairline); stroke-width: 1; }
+#ce .ce-chart-label { fill: var(--muted); font-family: var(--font); font-size: 11px; font-variant-numeric: tabular-nums; }
+#ce .ce-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; font-size: 12px; line-height: 18px; }
+#ce .ce-chart-key { display: inline-flex; align-items: center; gap: 6px; }
+#ce svg.ce-chart-swatch { display: block; width: 10px; height: 10px; flex: 0 0 auto; }
 
 /* The filter box goes above the list where the two would be cramped side by side. */
 @media (max-width: 1000px) {

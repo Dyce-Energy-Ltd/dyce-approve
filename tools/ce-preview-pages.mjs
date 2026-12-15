@@ -67,6 +67,13 @@
 // broker number and no record), two billing changes, three contracts and two no-pay entries (11 open-ended, 12 closed), all
 // invented. CE_SAY gains the function's broker sentences and brokerRefusedPage: broker 1's edit form drawn again, by the
 // function's own view, after a VAT rate that is not a number, with the rate left as the marker the stub swaps for what was typed.
+//
+// Piece 8 (Home and Audit): no new person. Home is drawn for every person above (canOpenAudit added to each: View alone opens
+// By meter), over invented reads: every run (homeRuns), June26's Finance count facts (no line checked, as the Finance
+// checks grid), no invoice on May26, the approved run (invoicedRunIds), and chart rows for the four months (June26's from its
+// lines, the others made up), so For you, the glance and both charts draw. By meter and the meters it links to are drawn over
+// invented audit rows on May26 and June26 (meters 1000000000001 to 1000000000003): one meter with a line on June26's current
+// run, one whose line has no customer, and one with no line (an en dash); a meter with no audit row is the 404 sentence.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -141,25 +148,28 @@ const INVOICE = { canInvoice: true, canOpenInvoices: true };
 const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: false };
 const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
 const OPENS_ALL = { canView: true, canOpenFinance: true, canOpenFinalise: true };
+// Piece 8: canOpenAudit (View alone opens By meter, the home piece counted as signed off), so everyone but Dee and Bea.
+const AUDIT = { canOpenAudit: true };
+const NO_AUDIT = { canOpenAudit: false };
 const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL,
-  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE, ...ADHOC, ...BROKERS };
+  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE, ...ADHOC, ...BROKERS, ...AUDIT };
 const ADMIN_WHO = 'decide+build+approve+notpaid+invoice+adhoc+brokers';
 const PEOPLE = [[ADMIN_WHO, ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
-    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, ...NO_OPEN_BROKERS, canView: true, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, ...NO_OPEN_BROKERS, ...NO_AUDIT, canView: true, canOpenFinance: false, canOpenFinalise: false }],
   ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL, canOpenNotPaid: true, canRecordNotPaid: false,
-    ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
+    ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS, ...AUDIT }],
   ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING,
-    ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, ...NO_OPEN_BROKERS, canView: false, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, ...NO_OPEN_BROKERS, ...NO_AUDIT, canView: false, canOpenFinance: false, canOpenFinalise: false }],
   ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS, ...AUDIT }],
   ['view+notpaid', { email: 'nia.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
+    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS, ...AUDIT }],
   ['view+invoice', { email: 'ivy.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE, ...NO_ADHOC, ...NO_BROKERS, ...AUDIT }],
   ['view+adhoc', { email: 'ada.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...ADHOC, ...NO_BROKERS }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...ADHOC, ...NO_BROKERS, ...AUDIT }],
   ['view+brokers', { email: 'bri.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC, ...BROKERS }]];
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC, ...BROKERS, ...AUDIT }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -445,6 +455,16 @@ const db = {
   },
   adhocSettled: async (runId) => (runId === MAY ? ADHOC_DOCS().filter((d) => d.status === 'ready')
     .flatMap((d) => adhocLinesOf(d.adhoc_invoice_id).filter((l) => l.settles_line_id).map((l) => ({ line_id: l.settles_line_id, reference: d.reference }))) : []),
+  // Home and Audit (piece 8): every run, June26's Finance count facts, the invoiced runs, the charts' rows, the audit rows and
+  // each audited meter's line on the newest audited month's current run.
+  homeRuns: async () => RUNS.slice().sort((a, b) => -newestFirst(a, b)).map((r) => ({ run_id: r.run_id, month_token: r.month_token,
+    revision: r.revision, status: r.status, built_at: r.built_at })),
+  financeCountFacts: async (runId) => (runId === JUNE ? LINES.map((l) => ({ source: l.source, broker_due_gbp: l.broker_due_gbp,
+    in_arrears: l.source === 'Yu Energy', in_upfront: false, checked: false })) : []),
+  invoicedRunIds: async (ids) => new Set(ids.filter((id) => (INVOICES[id] ?? []).some((i) => !i.withdrawn_at))),
+  chartRows: async (months) => copy(CHART_ROWS.filter((r) => months.includes(r.month_token))),
+  auditIssues: async () => copy(AUDIT_ROWS),
+  auditLines: async (runId, meters) => new Map(runId === JUNE ? meters.filter((m) => AUDIT_LINES[m]).map((m) => [m, copy(AUDIT_LINES[m])]) : []),
   loadUpdate: async (id, loads, finished, message) => {
     const j = LOAD_JOBS[id];
     if (loads !== null) j.loads = copy(loads);
@@ -452,6 +472,46 @@ const db = {
     if (message !== null) j.message = message;
     return { outcome: 'written' };
   },
+};
+
+// ---- Home and Audit (piece 8). The charts' rows: June26's from its invented lines (the effective outcome, the decision
+// else the rule), the three months before it made up. A month with no lines would have no row.
+const CHART_ROWS = (() => {
+  const june = new Map();
+  for (const l of LINES) {
+    const outcome = l.decided_pay ?? l.rule_pay;
+    const row = june.get(outcome) ?? { month_token: 'June26', outcome, lines: 0, dues: [] };
+    row.lines += 1;
+    if (l.broker_due_gbp !== null) row.dues.push(l.broker_due_gbp);
+    june.set(outcome, row);
+  }
+  const made = (month_token, outcome, lines, payable) => ({ month_token, outcome, lines, payable });
+  return [
+    made('Mar26', 'Yes', 14, '38.40'), made('Mar26', 'No', 3, '4.10'), made('Mar26', 'Maybe', 1, '1.20'),
+    made('Apr26', 'Yes', 15, '45.75'), made('Apr26', 'No', 2, '2.30'),
+    made('May26', 'Yes', 16, '52.30'), made('May26', 'No', 3, '3.65'),
+    ...[...june.values()].map((r) => made('June26', r.outcome, r.lines, r.dues.length ? sumDec(r.dues) : null)),
+  ];
+})();
+// The audit rows, in audit_issue_id order: meter 1000000000001 flagged on May26 and twice on June26, 1000000000002 once on
+// June26, and 1000000000003 (a Missing MPXN row, no mpxn of its own, keyed on its digits) once on May26. All invented.
+const AUDIT_ROWS = [
+  { audit_issue_id: '1', issue_key: '1000000000001|Incorrect Pricing|May26', mpxn: '1000000000001', issue_type: 'Incorrect Pricing',
+    detail: 'Unit rate on the statement differs from the contract.', month_token: 'May26' },
+  { audit_issue_id: '2', issue_key: '1000000000001|Incorrect Pricing|June26', mpxn: '1000000000001', issue_type: 'Incorrect Pricing',
+    detail: 'Unit rate on the statement differs from the contract.', month_token: 'June26' },
+  { audit_issue_id: '3', issue_key: '1000000000001|Consumption Mismatch|June26', mpxn: '1000000000001', issue_type: 'Consumption Mismatch',
+    detail: null, month_token: 'June26' },
+  { audit_issue_id: '4', issue_key: '1000000000002|Held Back for Debt|June26', mpxn: '1000000000002', issue_type: 'Held Back for Debt',
+    detail: 'Held back pending an invented debt review.', month_token: 'June26' },
+  { audit_issue_id: '5', issue_key: '1000000000003|Missing MPXN|May26', mpxn: null, issue_type: 'Missing MPXN',
+    detail: 'No meter on the statement row.', month_token: 'May26' },
+];
+// Each audited meter's line on June26's current run: 1000000000001 a priced line of broker 12, 1000000000002 a line with no
+// customer (shown blank) of broker 31; 1000000000003 has none (an en dash).
+const AUDIT_LINES = {
+  '1000000000001': { contract_id: 'C-1001', line_ref: 'YU-1000000000001-2026-06', customer_name: 'Example Bakery Ltd', effective_broker_id: 12 },
+  '1000000000002': { contract_id: null, line_ref: 'VX-1000000000002-2026-06', customer_name: null, effective_broker_id: 31 },
 };
 
 // ---- approving (piece 4): invented recompute deltas (a few lines differ from the run), an earlier check on
@@ -617,6 +677,7 @@ const REQUESTS = [
   ['/billing-record', { broker: ['3'] }], ['/billing-record', { broker: ['99'] }],
   ['/billing-missing', {}], ['/billing-add', { broker: ['3'] }], ['/billing-add', { broker: ['4'] }], ['/billing-add', { broker: ['1'] }],
   ['/billing-changes', {}], ['/contracts', {}], ['/no-pay', {}], ['/no-pay-entry', { id: ['11'] }], ['/no-pay-entry', { id: ['99'] }],
+  ['/home', {}], ['/audit', {}], ['/audit-meter', { meter: ['1000000000009'] }],
 ];
 
 // A request's query from an address's or a form's pairs, every value kept.
@@ -690,6 +751,16 @@ for (let pass = 0; pass < 3; pass++) {
       const page = await both(u.pathname, queryOf(u.searchParams));
       if (page && page.html) drawn.push(page.html);
     }
+  }
+}
+
+// Home and By meter (piece 8): every page Home's For you links to, and every meter page the drawn By meter page links to.
+for (const html of drawn.slice()) {
+  const links = html.startsWith('<section class="ce-page"><h2>For you</h2>') ? /href="(\/[a-z-]+\?[^"]*)"/g : /href="(\/audit-meter\?[^"]*)"/g;
+  for (const m of html.matchAll(links)) {
+    const u = new URL(unesc(m[1]), 'https://ce.invalid');
+    const page = await both(u.pathname, queryOf(u.searchParams));
+    if (page && page.html) drawn.push(page.html);
   }
 }
 

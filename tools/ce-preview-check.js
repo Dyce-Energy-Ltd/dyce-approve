@@ -80,12 +80,22 @@
 // that is refused and carries a page draws that page, with the sentence, in place of going to its address: call 8), and a
 // corrected form saves and goes back to the record; the No-pay list's Add form posts no_pay_add; an act answer with no page
 // still goes where it says. ?as=ceview opens a record read-only, with no form that posts.
+// Home and Audit (piece 8): Home is the first item, with no group heading, for anyone who holds a commission tick, and the
+// item the tab opens on when the last place is not open to the person (?as=cedecide, ?as=cebuild) or names no item; the
+// Audit group, after Brokers, holds By meter for View. As Admin Example, Home's For you lists the Finance, Finalise and
+// Invoices items, each a link to its page, then the glance and both charts: the function's SVG survives the sanitiser
+// (rect, line, text and title, no path), its columns are navy and the three outcomes the status tokens from the tab's CSS,
+// nothing in a chart is magenta, and the legend and the figures table name each outcome. ?as=ceview (View only) sees
+// "Nothing is waiting for you." with the same glance and charts; By meter lists the invented meters (an en dash where no
+// line was found, blank for a line with no customer), a meter opens its page under By meter, month by month, and Back to
+// By meter returns. ?as=cebuild (Build alone) sees Home with nothing waiting and no figures; ?as=cedecide has no By meter.
 (() => {
   const PAGES = ["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker",
     "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job",
     "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record", "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",
     "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule",
-    "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry"];
+    "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry",
+    "/home", "/audit", "/audit-meter"];
   const REFUSAL = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
   const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, billing records and no-pay list entries, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away.";
   const NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
@@ -97,8 +107,12 @@
   // The first "Invoices" is the group's header, the second its Invoices item; Ad-hoc sits under the same header.
   // Brokers (piece 7) is the next group, opened by View or the Brokers tick, so every person who holds View has it.
   const MENU_BROKERS = ["Brokers", "Billing records", "Billing changes", "Contracts", "No-pay list"];
-  const MENU_INVOICES = [...MENU_RUN, "Invoices", "Invoices", ...MENU_BROKERS];
-  const MENU_ALL = [...MENU_RUN, "Invoices", "Invoices", "Ad-hoc", ...MENU_BROKERS];
+  // Home and Audit (piece 8): Home is the first item, with no group heading, for anyone who holds a commission tick; the Audit
+  // group, after Brokers, holds By meter, opened by View.
+  const MENU_AUDIT = ["Audit", "By meter"];
+  const MENU_VIEW = ["Home", ...MENU_RUN, ...MENU_BROKERS, ...MENU_AUDIT];
+  const MENU_INVOICES = ["Home", ...MENU_RUN, "Invoices", "Invoices", ...MENU_BROKERS, ...MENU_AUDIT];
+  const MENU_ALL = ["Home", ...MENU_RUN, "Invoices", "Invoices", "Ad-hoc", ...MENU_BROKERS, ...MENU_AUDIT];
   const INVOICES_DESC = "The run's broker invoices and their total, set against the Finance file's payable total for the same run.";
   const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
   const HOSTILE = "<img src=x onerror=alert(1)>";
@@ -146,7 +160,7 @@
     check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") < tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices, Ad-hoc and Brokers", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is Home, then Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices, Ad-hoc, Brokers and Audit", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
     check("Finance checks and Finalise carry the laptop's descriptions", menu("finance") && menu("finance").title === FINANCE_DESC && menu("finalise").title === FINALISE_DESC && !menu("lines").hasAttribute("title"));
     check("Runs is marked", current() && current().item === "runs");
     check("the heading is the tool's", text("#ce > h1") === "Commission Engine");
@@ -239,6 +253,12 @@
     await decider();
     await building();
     await approving(ADMIN_EMAIL);
+    await home(["15/15 Recomputable lines on June26 with no finance check", "1 June26 is ready to finalise", "1 Approved run waiting for its invoices"],
+      ["/finance?run=June26", "/finalise?run=June26", "/invoices?run=May26"]);
+    link("/finance?run=June26").click();
+    await until(() => heading() === "Finance checks: June26" && settled());
+    check("a For you link opens its page under that page's item", heading() === "Finance checks: June26" && current().item === "finance", heading());
+    await byMeter();
 
     // An answer that arrives after a later move is dropped.
     window.__stub.delay.page = 1500;
@@ -794,7 +814,7 @@
   async function cenotpaid() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, Not paid after Finalise, then Brokers", JSON.stringify(side) === JSON.stringify([...MENU_RUN, ...MENU_BROKERS]), JSON.stringify(side));
+    check("the side menu is Home, the whole Monthly run, Not paid after Finalise, then Brokers and Audit", JSON.stringify(side) === JSON.stringify(MENU_VIEW), JSON.stringify(side));
     check("Not paid carries its description as its title", !!menu("not_paid") && menu("not_paid").title === "Decisions not to pay a broker or lines on an approved run, and why.", menu("not_paid") && menu("not_paid").title);
     // The function's own page: Not paid for the latest run (June26, a draft), with its note that a decision
     // can be recorded once the run is approved, under its own menu item, and no record link or form (no run to record on).
@@ -824,7 +844,7 @@
   async function ceinvoice() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, then Invoices in its own group, then Brokers", JSON.stringify(side) === JSON.stringify(MENU_INVOICES), JSON.stringify(side));
+    check("the side menu is Home, the whole Monthly run, then Invoices in its own group, then Brokers and Audit", JSON.stringify(side) === JSON.stringify(MENU_INVOICES), JSON.stringify(side));
     check("Invoices carries the laptop's description as its title", !!menu("invoices") && menu("invoices").title === INVOICES_DESC, menu("invoices") && menu("invoices").title);
     // The newest run (June26, a draft): no invoices, nothing to generate, nothing to save, nothing sent by itself.
     menu("invoices").click();
@@ -1044,7 +1064,7 @@
   async function ceadhoc() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is View's Monthly run, then Ad-hoc in the Invoices group, then Brokers", JSON.stringify(side) === JSON.stringify([...MENU_RUN, "Invoices", "Ad-hoc", ...MENU_BROKERS]), JSON.stringify(side));
+    check("the side menu is Home, View's Monthly run, then Ad-hoc in the Invoices group, then Brokers and Audit", JSON.stringify(side) === JSON.stringify(["Home", ...MENU_RUN, "Invoices", "Ad-hoc", ...MENU_BROKERS, ...MENU_AUDIT]), JSON.stringify(side));
     check("Ad-hoc carries its description as its title, and Invoices is not offered", !!menu("adhoc") && menu("adhoc").title === ADHOC_DESC && !menu("invoices"), menu("adhoc") && menu("adhoc").title);
     // The list: every invented document, newest made first, with the New ad-hoc invoice form.
     menu("adhoc").click();
@@ -1138,7 +1158,7 @@
   async function cebrokers() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is View's Monthly run, then the Brokers group", JSON.stringify(side) === JSON.stringify([...MENU_RUN, ...MENU_BROKERS]), JSON.stringify(side));
+    check("the side menu is Home, View's Monthly run, then the Brokers group and Audit", JSON.stringify(side) === JSON.stringify(MENU_VIEW), JSON.stringify(side));
     check("the four items carry the laptop's descriptions as their titles", menu("billing") && menu("billing").title === BILLING_DESC && menu("billing_changes") && menu("billing_changes").title === CHANGES_DESC &&
       menu("contracts") && menu("contracts").title === CONTRACTS_DESC && menu("no_pay") && menu("no_pay").title === NO_PAY_DESC, [BILLING_DESC].join());
     // Billing records: the list, then a record under the same item.
@@ -1199,10 +1219,83 @@
     check("an entry opens under No-pay list, with its Change and Take off forms", current().item === "no_pay" && !!$('#ce form[action="/no-pay-change"]') && !!$('#ce form[action="/no-pay-remove"]'), heading());
     check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
   }
+  // ---------- Home and Audit (piece 8)
+  const HOME_CRUMB = "Commission Engine / Home";
+  const AUDIT_CRUMB = "Commission Engine / Audit / By meter";
+  const AUDIT_DESC = "One row per audited meter across every run, opening to show its issues month by month.";
+  const NOTHING_WAITING = "Nothing is waiting for you.";
+  const MAGENTA = "rgb(222, 0, 185)";
+  // The token colours the tab's CSS gives the chart classes: navy, the three status tokens, the grey hairline, muted.
+  const NAVY = "rgb(15, 42, 52)", OK = "rgb(24, 114, 68)", CRITICAL = "rgb(181, 40, 31)", WARN = "rgb(138, 90, 0)";
+  const GREY = "rgb(216, 217, 219)", MUTED = "rgb(91, 107, 114)";
+  // What sits between Home's first heading (For you) and the next.
+  const forYouLines = () => {
+    const out = [];
+    for (let n = $("#ce .ce-page > h2"); (n = n && n.nextElementSibling) && n.tagName !== "H2";) out.push(n.textContent.trim());
+    return out;
+  };
+  const fill = (n) => getComputedStyle(n).fill, stroke = (n) => getComputedStyle(n).stroke;
+  // Home for a person who holds View (or Decide): For you as given (each line a link to the address given, in order, or the
+  // nothing-waiting sentence with no link), then the glance and both charts, coloured from tokens and never magenta.
+  async function home(lines, hrefs) {
+    menu("home").click();
+    await until(() => heading() === "For you" && settled() && $("#ce svg.ce-chart"));
+    const first = $("#sidemenu > *");
+    check("Home is the first item, with no group heading above it", !!first && first.tagName === "BUTTON" && first.dataset.item === "home" && first.textContent.trim() === "Home", first && first.outerHTML);
+    check("Home opens the function's page under its own item", heading() === "For you" && current().item === "home" && text("#crumb") === HOME_CRUMB &&
+      JSON.stringify(lastCall().args) === '{"path":"/home","query":{}}', heading() + " / " + text("#crumb"));
+    const shown = $$("#ce .ce-body a").filter((a) => /^\/(finance|finalise|invoices|lines)\?/.test(a.getAttribute("data-dv-href") || "") && lines.includes(a.textContent.trim()));
+    check("For you lists what is waiting, each a link to its page", JSON.stringify(forYouLines()) === JSON.stringify(lines) &&
+      JSON.stringify(shown.map((a) => a.getAttribute("data-dv-href"))) === JSON.stringify(hrefs), JSON.stringify(forYouLines()));
+    const h2s = $$("#ce .ce-page > h2").map((h) => h.textContent.trim());
+    check("the glance and By month follow, with the glance's four figures", JSON.stringify(h2s) === JSON.stringify(["For you", "The current run at a glance", "By month"]) &&
+      $$("#ce .ce-total").length === 4 && $$("#ce .ce-page > p").some((x) => /^June26, revision 2, draft\. Read live at \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\.$/.test(x.textContent)),
+      JSON.stringify(h2s));
+    const charts = $$("#ce svg.ce-chart");
+    check("both charts survive the sanitiser as drawings with their labels", charts.length === 2 && charts.every((c) => c.getAttribute("viewBox") === "0 0 400 200" && c.getAttribute("role") === "img") &&
+      /^Payable total by month, Mar26 to June26\.$/.test(charts[0].getAttribute("aria-label")) && /^Lines by outcome by month, Mar26 to June26\.$/.test(charts[1].getAttribute("aria-label")) && !$("#ce path"),
+      charts.map((c) => c.getAttribute("aria-label")).join(" | "));
+    const bars = $$("rect.ce-chart-bar", charts[0]);
+    check("a column per month, each with its month and figure as its tooltip", bars.length === 4 && bars.map((b) => (b.querySelector("title") || {}).textContent).join("|") === "Mar26: \u00a338.40|Apr26: \u00a345.75|May26: \u00a352.30|June26: \u00a349.04",
+      bars.map((b) => (b.querySelector("title") || {}).textContent).join("|"));
+    const segs = (cls) => $$("rect." + cls, charts[1]);
+    check("the columns are navy, the outcomes the status tokens, from the tab's CSS", bars.every((b) => fill(b) === NAVY) && segs("ce-chart-no").length === 4 && segs("ce-chart-no").every((r) => fill(r) === CRITICAL) &&
+      segs("ce-chart-yes").length === 4 && segs("ce-chart-yes").every((r) => fill(r) === OK) && segs("ce-chart-maybe").length === 2 && segs("ce-chart-maybe").every((r) => fill(r) === WARN),
+      [fill(bars[0]), segs("ce-chart-no").length, segs("ce-chart-yes").length, segs("ce-chart-maybe").length].join(","));
+    check("the rules are grey and the labels muted", $$("#ce .ce-chart-grid, #ce .ce-chart-axis").every((l) => stroke(l) === GREY) && $$("#ce .ce-chart-label").length > 0 &&
+      $$("#ce .ce-chart-label").every((t) => fill(t) === MUTED), $$("#ce .ce-chart-label").map(fill).slice(0, 2).join(","));
+    check("nothing in a chart is magenta", $$("#ce svg *").every((n) => fill(n) !== MAGENTA && stroke(n) !== MAGENTA));
+    const keys = $$("#ce .ce-chart-legend .ce-chart-key");
+    check("the legend names each outcome beside its colour", keys.map((k) => k.textContent.trim()).join("|") === "No|Yes|Maybe, undecided" &&
+      keys.map((k) => fill(k.querySelector("svg.ce-chart-swatch rect"))).join("|") === [CRITICAL, OK, WARN].join("|"), keys.map((k) => k.textContent.trim()).join("|"));
+    const table = $$("#ce .ce-table").at(-1);
+    check("the figures as a table: a row per month, an outcome per column", !!table && JSON.stringify($$("thead th", table).map((t) => t.textContent.trim())) === JSON.stringify(["Month", "Payable", "Lines", "Yes", "No", "Maybe, undecided"]) &&
+      $$("tbody tr", table).length === 4 && $$("tbody th", table).map((t) => t.textContent).join(",") === "Mar26,Apr26,May26,June26", table && table.textContent.slice(0, 200));
+  }
+  // By meter and one meter's page, for a person who holds View.
+  async function byMeter() {
+    check("By meter sits in the Audit group after Brokers, with the laptop's description as its title", !!menu("audit") && menu("audit").title === AUDIT_DESC &&
+      $$("#sidemenu > *").slice(-2).map((n) => n.textContent.trim()).join("|") === "Audit|By meter", menu("audit") && menu("audit").title);
+    menu("audit").click();
+    await until(() => heading() === "By meter" && settled());
+    const rows = $$("#ce .ce-table tbody tr").map((tr) => $$("td", tr).map((td) => td.textContent.trim()));
+    check("By meter opens the function's list under its own item, most issues first", heading() === "By meter" && current().item === "audit" && text("#crumb") === AUDIT_CRUMB &&
+      JSON.stringify(lastCall().args) === '{"path":"/audit","query":{}}' && rows.map((r) => r[0]).join(",") === "1000000000001,1000000000002,1000000000003", JSON.stringify(rows));
+    check("a line with no customer shows blank; no line shows an en dash", rows.length === 3 && rows[1][2] === "" && rows[2].slice(1, 4).every((v) => v === "\u2013"), JSON.stringify(rows));
+    link("/audit-meter?meter=1000000000001").click();
+    await until(() => heading() === "Meter 1000000000001" && settled());
+    const months = $$("#ce .ce-table:not(.ce-fields) tbody th").map((t) => t.textContent);
+    check("a meter opens under By meter, its month on each issue row", current().item === "audit" && text("#crumb") === AUDIT_CRUMB &&
+      JSON.stringify(lastCall().args) === '{"path":"/audit-meter","query":{"meter":["1000000000001"]}}' && months.join(",") === "May26,June26,June26", heading() + " " + months.join(","));
+    link("/audit").click();
+    await until(() => heading() === "By meter" && settled());
+    check("Back to By meter goes back to the list", heading() === "By meter" && current().item === "audit", heading());
+  }
+
   async function ceapprove() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, then Brokers", JSON.stringify(side) === JSON.stringify([...MENU_RUN, ...MENU_BROKERS]), JSON.stringify(side));
+    check("the side menu is Home, the whole Monthly run, then Brokers and Audit", JSON.stringify(side) === JSON.stringify(MENU_VIEW), JSON.stringify(side));
     if (q.get("notyet") !== "1") { await approving("fin.example@dyce-energy.co.uk"); return; }
     for (const id of ["finance", "finalise"]) {
       menu(id).click();
@@ -1224,6 +1317,15 @@
 
   async function ceview() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
+    const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
+    check("the side menu is Home, View's Monthly run, then Brokers and Audit", JSON.stringify(side) === JSON.stringify(MENU_VIEW), JSON.stringify(side));
+    // Home and Audit (piece 8): View alone, nothing waiting; the glance and charts; By meter and a meter.
+    await home([NOTHING_WAITING], []);
+    await byMeter();
+    // A last place that names no item open to the person opens Home, the first item.
+    window.showTool("commission", "no-such-item");
+    await until(() => heading() === "For you" && settled());
+    check("an item that is not open falls back to Home", heading() === "For you" && current().item === "home" && text("#crumb") === HOME_CRUMB, heading());
     menu("lines").click();
     await until(() => heading() === "Lines" && $("#ce .ce-table"));
     check("Lines draws no dropdown, bulk form or tick box for View only", !$("#ce .ce-decide") && !$("#ce form.ce-bulk") && !$('#ce input[name="line"]'));
@@ -1265,12 +1367,17 @@
     check("the hub falls back to the person's first tool", !$("#ce"));
   }
 
-  // Decide alone: the menu is Lines and Exceptions (the last place, Runs, is not open to them, so
-  // the tab opens on Lines), and Lines draws its controls.
+  // Decide alone: the menu is Home, then Lines and Exceptions (the last place, Runs, is not open to them, so the tab opens
+  // on Home, the first item), and Lines draws its controls. No By meter without View.
   async function cedecide() {
-    if (!(await until(() => heading() === "Lines" && $("#ce .ce-decide")))) { check("Lines is drawn", false, text("#main").slice(0, 300)); return; }
+    if (!(await until(() => heading() === "For you" && settled()))) { check("Home is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions", JSON.stringify(side) === JSON.stringify(["Monthly run", "Lines", "Exceptions"]), JSON.stringify(side));
+    check("the side menu is Home, then Monthly run: Lines, Exceptions", JSON.stringify(side) === JSON.stringify(["Home", "Monthly run", "Lines", "Exceptions"]), JSON.stringify(side));
+    check("the tab opens on Home, with nothing waiting and the glance (Decide opens Lines)", current() && current().item === "home" && text("#crumb") === HOME_CRUMB &&
+      JSON.stringify(forYouLines()) === JSON.stringify([NOTHING_WAITING]) && $$("#ce svg.ce-chart").length === 2, JSON.stringify(forYouLines()));
+    check("no By meter without View", !menu("audit"));
+    menu("lines").click();
+    await until(() => heading() === "Lines" && $("#ce .ce-decide"));
     check("Lines is marked and draws the dropdowns", current() && current().item === "lines" && $$("#ce .ce-decide").length === 19);
     menu("exceptions").click();
     await until(() => heading() === "June26 exceptions");
@@ -1278,12 +1385,17 @@
     check("no Decisions, Runs or Availability item", !menu("decisions") && !menu("runs") && !menu("availability"));
   }
 
-  // Build alone: the menu is Availability (the last place, Runs, is not open to them), with its Build
-  // and Load buttons; signing out while a build's page is being asked for stops the asks.
+  // Build alone: the menu is Home and Availability (the last place, Runs, is not open to them, so the tab opens on Home, which
+  // has nothing waiting and no figures for Build alone); Availability has its Build and Load buttons; signing out while a
+  // build's page is being asked for stops the asks.
   async function cebuild() {
-    if (!(await until(() => heading() === "Month availability"))) { check("Availability is drawn", false, text("#main").slice(0, 300)); return; }
+    if (!(await until(() => heading() === "For you" && settled()))) { check("Home is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Availability", JSON.stringify(side) === JSON.stringify(["Monthly run", "Availability"]), JSON.stringify(side));
+    check("the side menu is Home, then Monthly run: Availability", JSON.stringify(side) === JSON.stringify(["Home", "Monthly run", "Availability"]), JSON.stringify(side));
+    check("Home, for Build alone, says nothing is waiting and shows no figures", current() && current().item === "home" &&
+      JSON.stringify(forYouLines()) === JSON.stringify([NOTHING_WAITING]) && $$("#ce .ce-page > h2").length === 1 && !$("#ce svg"), JSON.stringify(forYouLines()));
+    menu("availability").click();
+    await until(() => heading() === "Month availability");
     check("Build and Load are drawn", heads().includes("Build") && heads().includes("Load"), heads().join(","));
     check("June26 can be built", submitForm("/build", "June26"));
     await until(() => heading() === "Build June26");
