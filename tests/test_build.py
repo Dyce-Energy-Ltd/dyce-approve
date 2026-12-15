@@ -784,9 +784,17 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertLess(i_ce, i_admin)
         self.assertIn('const CE_VIEW = "commission.view", CE_DECIDE = "commission.decide", CE_BUILD = "commission.build";', page)
         self.assertIn('{ id: "commission", label: "Commission Engine", allowed: (t) => t.some((c) => c.startsWith("commission.")),', page)
+        # Piece 8 (Home and Audit): Home is the first item, in no group, opening with any of the ten commission ticks
+        # (the function's ALL_TICKS, listed once as ALL_CE), so it is the item the tab opens on.
+        self.assertIn('  const ALL_CE = [CE_VIEW, CE_DECIDE, CE_BUILD, CE_FINANCE_CHECK, CE_APPROVE, CE_FINANCE_FILE, CE_NOT_PAID,'
+                      ' CE_INVOICES, CE_ADHOC, CE_BROKERS];', page)
+        self.assertLess(page.index('const CE_BROKERS = "commission.brokers";'), page.index("const ALL_CE = ["))
+        self.assertIn('items: [{ id: "home", label: "Home", need: ALL_CE },\n'
+                      '              { id: "lines", label: "Lines", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },', page)
+        self.assertNotRegex(page, r'\{ id: "home", label: "Home", group:')
         # Decide alone opens Lines and Exceptions (spec 4.2.1, the function's PAGE_TICKS); Decisions and
         # Runs need View. A need may be a list, and both menu filters read it through mayOpen.
-        self.assertIn('items: [{ id: "lines", label: "Lines", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },', page)
+        self.assertIn('{ id: "lines", label: "Lines", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },', page)
         self.assertIn('{ id: "exceptions", label: "Exceptions", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },', page)
         self.assertIn("const mayOpen = (x) => !x.need || [].concat(x.need).some((c) => ticks().includes(c));", page)
         self.assertIn("const hasItems = (t) => t.items.some(mayOpen);", page)
@@ -820,7 +828,8 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertLess(page.index("const PR_XLSX = {{XLSX_LIB}};"), page.index("{{COMMISSION_FILES_JS}}"))
         self.assertLess(page.index("{{COMMISSION_FILES_JS}}"), page.index("{{COMMISSION_JS}}"))
         self.assertIn("Finance check opens Finance checks; Approve opens Finalise; Not paid opens Not paid; "
-                      "Invoices opens Invoices; Ad-hoc opens Ad-hoc; Brokers opens Billing records, Billing changes, Contracts and No-pay list.", page)
+                      "Invoices opens Invoices; Ad-hoc opens Ad-hoc; Brokers opens Billing records, Billing changes, Contracts and No-pay list."
+                      " Any Commission Engine tick opens Home; View opens By meter.", page)
         # Piece 5 (Invoices and sending): its own group after the Monthly run, opening with the Invoices tick
         # alone (the function's PAGE_TICKS), with the laptop's description (config/navigation.py DESCRIPTIONS
         # for admin:commission_invoice_list) as its title.
@@ -847,8 +856,17 @@ class CommittedPagesTests(unittest.TestCase):
                       '              { id: "contracts", label: "Contracts", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
                       '                desc: "The contract book loaded from HubSpot, searchable by HubSpot id, meter, contract id or broker." },\n'
                       '              { id: "no_pay", label: "No-pay list", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
-                      '                desc: "The brokers whose commission is withheld, for which months and why, and where a broker is added to the list or taken off it." }],', page)
+                      '                desc: "The brokers whose commission is withheld, for which months and why, and where a broker is added to the list or taken off it." },', page)
         self.assertLess(page.index('{ id: "adhoc", label: "Ad-hoc"'), page.index('{ id: "billing", label: "Billing records"'))
+        # Piece 8 (Home and Audit): an Audit group after Brokers with one item, By meter, opening with View (the function's
+        # PAGE_TICKS), with the laptop's description (config/navigation.py DESCRIPTIONS) as its title. It is the last item.
+        self.assertIn('              { id: "no_pay", label: "No-pay list", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
+                      '                desc: "The brokers whose commission is withheld, for which months and why, and where a broker is added to the list or taken off it." },\n'
+                      '              { id: "audit", label: "By meter", group: "Audit", need: CE_VIEW,\n'
+                      '                desc: "One row per audited meter across every run, opening to show its issues month by month." }],\n'
+                      '      render: renderCommission },', page)
+        self.assertLess(page.index('{ id: "home", label: "Home"'), page.index('{ id: "lines", label: "Lines"'))
+        self.assertLess(page.index('{ id: "no_pay", label: "No-pay list"'), page.index('{ id: "audit", label: "By meter"'))
         self.assertLess(page.index('{ id: "billing", label: "Billing records"'), page.index('{ id: "billing_changes", label: "Billing changes"'))
         self.assertLess(page.index('{ id: "billing_changes", label: "Billing changes"'), page.index('{ id: "contracts", label: "Contracts"'))
         self.assertLess(page.index('{ id: "contracts", label: "Contracts"'), page.index('{ id: "no_pay", label: "No-pay list"'))
@@ -865,6 +883,31 @@ class CommittedPagesTests(unittest.TestCase):
         # Sign-out clears every tool, the Commission Engine last.
         self.assertIn("clearMain(); BE.reset(); DV.reset(); POOL.reset(); PR.reset(); CE.reset();", page)
 
+    def test_commission_home_charts_are_coloured_from_tokens(self):
+        # Piece 8 (Home): the function's charts carry ce-chart-* classes and no colour of their own (home-charts.ts); the
+        # tab colours them from tokens, scoped to #ce: navy columns, grey rules, the status tokens for the three outcomes
+        # (each named in the legend and the table), muted labels. No magenta and no literal colour in any chart rule.
+        css = (ROOT / "parts" / "commission.css").read_text(encoding="utf-8")
+        rules = re.findall(r"^(#ce [^{]*\.ce-chart[^{]*)\{([^}]*)\}", css, re.M)
+        self.assertTrue(rules)
+        for selector, body in rules:
+            self.assertNotIn("magenta", body, selector)
+            self.assertNotRegex(body, r"#[0-9A-Fa-f]{3,8}\b", selector)
+        declared = {s.strip(): b for s, b in rules}
+        self.assertIn("fill: var(--brand-navy);", declared["#ce .ce-chart-bar"])
+        self.assertIn("fill: var(--status-critical);", declared["#ce .ce-chart-no"])
+        self.assertIn("fill: var(--status-ok);", declared["#ce .ce-chart-yes"])
+        self.assertIn("fill: var(--status-warn);", declared["#ce .ce-chart-maybe"])
+        self.assertIn("stroke: var(--hairline);", declared["#ce .ce-chart-grid"])
+        self.assertIn("stroke: var(--hairline);", declared["#ce .ce-chart-axis"])
+        self.assertIn("fill: var(--muted);", declared["#ce .ce-chart-label"])
+        self.assertIn("font-family: var(--font);", declared["#ce .ce-chart-label"])
+        self.assertIn("display: block;", declared["#ce svg.ce-chart"])
+        for cls in ("ce-chart-legend", "ce-chart-key", "ce-chart-swatch"):
+            self.assertRegex(css, r"(?m)^#ce (svg)?\.%s \{" % cls)
+        # The header says where the status tokens are used: badges, and the Home outcome chart with its legend.
+        self.assertIn("also on the Home outcome chart, each named in its legend", css)
+
     def test_commission_module_talks_only_to_its_function_and_keeps_nothing(self):
         js = (ROOT / "parts" / "commission.js").read_text(encoding="utf-8")
         self.assertIn('const CE_ENDPOINT = "https://rlpnbwjppylhcpybpqim.supabase.co/functions/v1/commission-engine";', js)
@@ -876,7 +919,8 @@ class CommittedPagesTests(unittest.TestCase):
                       ' "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record",\n'
                       '      "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",\n'
                       '      "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule",\n'
-                      '      "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry"]);', js)
+                      '      "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry",\n'
+                      '      "/home", "/audit", "/audit-meter"]);', js)
         # A form that posts is an act call, its action named by the form's path. Piece 4: the line
         # check form posts to /finance-check, Re-check now to /check-billing, the approve to /finalise.
         self.assertIn('const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker",'
@@ -896,12 +940,19 @@ class CommittedPagesTests(unittest.TestCase):
         # /invoice-files, /send-cancel, /send-retry and /send-mark are post paths only.
         self.assertIn('"/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices"', js)
         self.assertIn('not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc",\n'
-                      '      billing: "/billing", billing_changes: "/billing-changes", contracts: "/contracts", no_pay: "/no-pay" };', js)
+                      '      billing: "/billing", billing_changes: "/billing-changes", contracts: "/contracts", no_pay: "/no-pay",\n'
+                      '      home: "/home", audit: "/audit" };', js)
+        # Piece 8 (Home and Audit): /home sits under the menu item home, By meter and Meter under audit; an item with no
+        # page of its own opens Home, which every commission tick opens.
+        self.assertIn('"/home": "home", "/audit": "audit", "/audit-meter": "audit" };', js)
+        self.assertIn('go({ path: START[item] || START.home, query: Object.create(null) }, false);', js)
+        self.assertNotIn('START[item] || "/lines"', js)
         # Piece 6 (ad-hoc): the four pages sit under the menu item adhoc, which opens /adhoc; the other twelve action paths
         # are post paths only (/adhoc-not-paid and /adhoc-schedule are pages as well).
         self.assertIn('"/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc",\n'
                       '      "/billing": "billing", "/billing-record": "billing", "/billing-missing": "billing", "/billing-add": "billing",'
-                      ' "/billing-changes": "billing_changes", "/contracts": "contracts", "/no-pay": "no_pay", "/no-pay-entry": "no_pay" };', js)
+                      ' "/billing-changes": "billing_changes", "/contracts": "contracts", "/no-pay": "no_pay", "/no-pay-entry": "no_pay",\n'
+                      '      "/home": "home", "/audit": "audit", "/audit-meter": "audit" };', js)
         # Piece 7 (Brokers): the five action paths are post paths only, never pages.
         for post_only in ("/billing-edit", "/billing-create", "/no-pay-add", "/no-pay-change", "/no-pay-remove"):
             self.assertNotIn('"%s",' % post_only, js[js.index("const PAGES"):js.index("const ACT")])
@@ -1093,7 +1144,22 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('"/line": [CE_VIEW, CE_DECIDE]', stub)
         self.assertIn('"/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE]', stub)
         self.assertIn('finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE', stub)
-        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true, invoicing: true, adhoc: true, brokers: true };", stub)
+        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true, invoicing: true, adhoc: true, brokers: true, home: true };", stub)
+        # Piece 8 (Home and Audit): no new tick. Home opens with any of the ten commission ticks (the function's ALL_TICKS),
+        # By meter and Meter with View, all three in the home piece; the pages are drawn by the function's own views over
+        # invented runs, gate counts, payable rows, chart rows and audit rows (meters such as 1000000000001).
+        self.assertIn("  var CE_ALL = [CE_VIEW, CE_DECIDE, CE_BUILD, CE_FINANCE_CHECK, CE_APPROVE, CE_FINANCE_FILE, CE_NOT_PAID,"
+                      " CE_INVOICES, CE_ADHOC, CE_BROKERS];", stub)
+        self.assertIn('"/home": CE_ALL, "/audit": [CE_VIEW], "/audit-meter": [CE_VIEW]', stub)
+        self.assertIn('var CE_HOME_PIECE = { "/home": true, "/audit": true, "/audit-meter": true };', stub)
+        self.assertIn("(CE_HOME_PIECE[key] === true && me !== ADMIN && !ceSignedOff.home)", stub)
+        for path in ("/home", "/audit", "/audit-meter"):
+            self.assertIn('"path":"%s"' % path, block)
+        self.assertIn('<svg class=\\"ce-chart\\"', block)
+        self.assertIn('class=\\"ce-chart-bar\\"', block)
+        self.assertIn('class=\\"ce-chart-legend\\"', block)
+        self.assertIn('href=\\"/audit-meter?meter=1000000000001\\"', block)
+        self.assertNotIn("<path", block)
         # Piece 6 (ad-hoc invoices and credits): the tick after Invoices (sort 58), the switch, the four pages and fourteen
         # actions gated by it, and Ada Example (an example.test address), who holds View and Ad-hoc. The file op answers
         # adhoc_pdf with invented bytes, named by the document and no run.

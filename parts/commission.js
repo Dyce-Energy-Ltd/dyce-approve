@@ -89,6 +89,13 @@
   // are post paths only. A refused broker form is answered with refused: true and page, the form drawn again with what was
   // typed and the sentences: act() draws that page, through the same sanitiser, and shows the message as the refused sentence,
   // in place of going to the answer's address (Phil's call 8). The function checks the tick and the brokers switch on every call.
+  //
+  // Piece 8 (Home and Audit, plan 2026-12-15-commission-piece-8). Home (/home) is the first menu item and the one the tab opens
+  // on, for any commission tick: For you, the current run at a glance and two charts by month, drawn by the function as SVG
+  // (rect, line, text and title only, which the sanitiser keeps) with ce-chart-* classes and no colour of their own; the
+  // tab's CSS colours them from tokens. By meter (/audit, with /audit-meter, one meter's page, under it) is the Audit group's
+  // one item, opening with View. Nothing here writes, so there is no new action; an item with no page of its own opens Home.
+  // The function checks the ticks and the home switch on every call.
   // Inlined into hub.html's script by build.py (the COMMISSION_JS include), so it uses the hub's token, me,
   // gen, where, TOOLS, ticks, el, $, say, explain, showSignIn, setCrumb, keepWhere, dvSanitise, CE_FINANCE_FILE,
   // PR_XLSX and CeFiles.
@@ -98,7 +105,8 @@
     const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job", "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record",
       "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",
       "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule",
-      "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry"]);
+      "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry",
+      "/home", "/audit", "/audit-meter"]);
     // A form that posts is an act call; its path names the action. /uplift, /check-billing, /not-paid-withdraw,
     // /invoice-files, /send-cancel, /send-retry, /send-mark, the ad-hoc paths but /adhoc-not-paid and /adhoc-schedule, and the
     // five broker paths are form actions only, never pages.
@@ -115,9 +123,11 @@
       "/not-paid": "not_paid", "/not-paid-record": "not_paid",
       "/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices",
       "/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc",
-      "/billing": "billing", "/billing-record": "billing", "/billing-missing": "billing", "/billing-add": "billing", "/billing-changes": "billing_changes", "/contracts": "contracts", "/no-pay": "no_pay", "/no-pay-entry": "no_pay" };
+      "/billing": "billing", "/billing-record": "billing", "/billing-missing": "billing", "/billing-add": "billing", "/billing-changes": "billing_changes", "/contracts": "contracts", "/no-pay": "no_pay", "/no-pay-entry": "no_pay",
+      "/home": "home", "/audit": "audit", "/audit-meter": "audit" };
     const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc",
-      billing: "/billing", billing_changes: "/billing-changes", contracts: "/contracts", no_pay: "/no-pay" };
+      billing: "/billing", billing_changes: "/billing-changes", contracts: "/contracts", no_pay: "/no-pay",
+      home: "/home", audit: "/audit" };
     // What the function counts as blank in a reason (pystr.ts BLANK_CHARACTERS, the laptop's
     // decisions.BLANK_CHARACTERS), and the laptop's sentence for a No without one (deciding.ts).
     const BLANK = " \u00a0\t\r\n";
@@ -204,7 +214,7 @@
     function show(item, g) {
       hubGen = g; ceGen++;
       root = build(); $("main").append(root);
-      go({ path: START[item] || "/lines", query: Object.create(null) }, false);
+      go({ path: START[item] || START.home, query: Object.create(null) }, false);
     }
 
     // Asks for a page and draws it. moved: a link or form asked for it, so focus goes to its heading.
