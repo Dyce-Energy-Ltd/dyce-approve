@@ -934,6 +934,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   const CE_NOT_PAID = "commission.not_paid";
   const CE_INVOICES = "commission.invoices";
   const CE_ADHOC = "commission.adhoc";
+  const CE_BROKERS = "commission.brokers";
   const DPF_VIEW = "dpf.view", DPF_ENTER = "dpf.enter";
   const JF_VIEW = "jellyfish_meters.view";
   const MR_SEND = "meter_reads.send";
@@ -975,6 +976,10 @@ const DPF_IMPORT = {{DPF_IMPORT}};
     // description as its title; Generate, Schedule send and Reopen are reached from its page. Piece 6 (ad-hoc invoices
     // and credits): Ad-hoc, in the Invoices group straight after Invoices, opens with the Ad-hoc tick alone (the
     // function's PAGE_TICKS); one document, Pick lines from Not paid and Schedule send are reached from its page.
+    // Piece 7 (Brokers): a group after Invoices with Billing records, Billing changes, Contracts and No-pay list, each opening
+    // with View or the Brokers tick (the function's PAGE_TICKS), with the laptop's descriptions as titles; one record, the
+    // brokers with no record, the add form and one no-pay entry are reached from those pages. The forms are drawn by the function
+    // for the Brokers tick alone, and Phil only until the brokers piece is signed off.
     { id: "commission", label: "Commission Engine", allowed: (t) => t.some((c) => c.startsWith("commission.")),
       items: [{ id: "lines", label: "Lines", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },
               { id: "exceptions", label: "Exceptions", group: "Monthly run", need: [CE_VIEW, CE_DECIDE] },
@@ -990,7 +995,15 @@ const DPF_IMPORT = {{DPF_IMPORT}};
               { id: "invoices", label: "Invoices", group: "Invoices", need: CE_INVOICES,
                 desc: "The run's broker invoices and their total, set against the Finance file's payable total for the same run." },
               { id: "adhoc", label: "Ad-hoc", group: "Invoices", need: CE_ADHOC,
-                desc: "Ad-hoc invoices and credits for one broker, paid separately from the monthly run." }],
+                desc: "Ad-hoc invoices and credits for one broker, paid separately from the monthly run." },
+              { id: "billing", label: "Billing records", group: "Brokers", need: [CE_VIEW, CE_BROKERS],
+                desc: "Each broker's billing details, such as the Sage account reference, invoice prefix and VAT number." },
+              { id: "billing_changes", label: "Billing changes", group: "Brokers", need: [CE_VIEW, CE_BROKERS],
+                desc: "Every change made to a broker billing record, newest first, with who made it." },
+              { id: "contracts", label: "Contracts", group: "Brokers", need: [CE_VIEW, CE_BROKERS],
+                desc: "The contract book loaded from HubSpot, searchable by HubSpot id, meter, contract id or broker." },
+              { id: "no_pay", label: "No-pay list", group: "Brokers", need: [CE_VIEW, CE_BROKERS],
+                desc: "The brokers whose commission is withheld, for which months and why, and where a broker is added to the list or taken off it." }],
       render: renderCommission },
     // DPF figures shows with View. Typing and the template are drawn from dpf_state's me (can_enter),
     // and the database checks each tick again. There is no sign-off (Phil Brook, 27/11/2026).
@@ -4429,7 +4442,7 @@ const DPF_IMPORT = {{DPF_IMPORT}};
   function renderCommission(item, g) {
     if (item) { CE.show(item, g); return; }
     $("main").append(el("h1", {}, "Commission ", el("em", { text: "Engine" })),
-      el("p", { class: "stand", text: "To see the commission runs, lines, exceptions and decisions, ask Phil Brook to add View in DNA Admin. Decide opens Lines and Exceptions; Build opens Availability; Finance check opens Finance checks; Approve opens Finalise; Not paid opens Not paid; Invoices opens Invoices; Ad-hoc opens Ad-hoc." }));
+      el("p", { class: "stand", text: "To see the commission runs, lines, exceptions and decisions, ask Phil Brook to add View in DNA Admin. Decide opens Lines and Exceptions; Build opens Availability; Finance check opens Finance checks; Approve opens Finalise; Not paid opens Not paid; Invoices opens Invoices; Ad-hoc opens Ad-hoc; Brokers opens Billing records, Billing changes, Contracts and No-pay list." }));
   }
 
 {{COMMISSION_JS}}

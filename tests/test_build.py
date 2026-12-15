@@ -820,7 +820,7 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertLess(page.index("const PR_XLSX = {{XLSX_LIB}};"), page.index("{{COMMISSION_FILES_JS}}"))
         self.assertLess(page.index("{{COMMISSION_FILES_JS}}"), page.index("{{COMMISSION_JS}}"))
         self.assertIn("Finance check opens Finance checks; Approve opens Finalise; Not paid opens Not paid; "
-                      "Invoices opens Invoices; Ad-hoc opens Ad-hoc.", page)
+                      "Invoices opens Invoices; Ad-hoc opens Ad-hoc; Brokers opens Billing records, Billing changes, Contracts and No-pay list.", page)
         # Piece 5 (Invoices and sending): its own group after the Monthly run, opening with the Invoices tick
         # alone (the function's PAGE_TICKS), with the laptop's description (config/navigation.py DESCRIPTIONS
         # for admin:commission_invoice_list) as its title.
@@ -833,8 +833,25 @@ class CommittedPagesTests(unittest.TestCase):
         # Ad-hoc tick alone (the function's PAGE_TICKS), Phil only until the adhoc piece is signed off.
         self.assertIn('const CE_ADHOC = "commission.adhoc";', page)
         self.assertIn('              { id: "adhoc", label: "Ad-hoc", group: "Invoices", need: CE_ADHOC,\n'
-                      '                desc: "Ad-hoc invoices and credits for one broker, paid separately from the monthly run." }],', page)
+                      '                desc: "Ad-hoc invoices and credits for one broker, paid separately from the monthly run." },', page)
         self.assertLess(page.index('{ id: "invoices", label: "Invoices"'), page.index('{ id: "adhoc", label: "Ad-hoc"'))
+        # Piece 7 (Brokers): a group after Invoices with four items, each opening with View or the Brokers tick (the
+        # function's PAGE_TICKS), with the laptop's descriptions (config/navigation.py DESCRIPTIONS) as their titles.
+        self.assertIn('const CE_BROKERS = "commission.brokers";', page)
+        self.assertIn('              { id: "adhoc", label: "Ad-hoc", group: "Invoices", need: CE_ADHOC,\n'
+                      '                desc: "Ad-hoc invoices and credits for one broker, paid separately from the monthly run." },\n'
+                      '              { id: "billing", label: "Billing records", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
+                      '                desc: "Each broker\'s billing details, such as the Sage account reference, invoice prefix and VAT number." },\n'
+                      '              { id: "billing_changes", label: "Billing changes", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
+                      '                desc: "Every change made to a broker billing record, newest first, with who made it." },\n'
+                      '              { id: "contracts", label: "Contracts", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
+                      '                desc: "The contract book loaded from HubSpot, searchable by HubSpot id, meter, contract id or broker." },\n'
+                      '              { id: "no_pay", label: "No-pay list", group: "Brokers", need: [CE_VIEW, CE_BROKERS],\n'
+                      '                desc: "The brokers whose commission is withheld, for which months and why, and where a broker is added to the list or taken off it." }],', page)
+        self.assertLess(page.index('{ id: "adhoc", label: "Ad-hoc"'), page.index('{ id: "billing", label: "Billing records"'))
+        self.assertLess(page.index('{ id: "billing", label: "Billing records"'), page.index('{ id: "billing_changes", label: "Billing changes"'))
+        self.assertLess(page.index('{ id: "billing_changes", label: "Billing changes"'), page.index('{ id: "contracts", label: "Contracts"'))
+        self.assertLess(page.index('{ id: "contracts", label: "Contracts"'), page.index('{ id: "no_pay", label: "No-pay list"'))
         # Piece 3 (building): Availability opens with View or Build, as the function's PAGE_TICKS does;
         # Build and Load are its buttons, and their job pages are reached from it (no menu item).
         self.assertIn('{ id: "availability", label: "Availability", group: "Monthly run", need: [CE_VIEW, CE_BUILD] },', page)
@@ -858,7 +875,8 @@ class CommittedPagesTests(unittest.TestCase):
                       ' "/availability", "/availability-month", "/build-job", "/load-job",'
                       ' "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record",\n'
                       '      "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",\n'
-                      '      "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule"]);', js)
+                      '      "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule",\n'
+                      '      "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry"]);', js)
         # A form that posts is an act call, its action named by the form's path. Piece 4: the line
         # check form posts to /finance-check, Re-check now to /check-billing, the approve to /finalise.
         self.assertIn('const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker",'
@@ -871,14 +889,27 @@ class CommittedPagesTests(unittest.TestCase):
                       ' "/adhoc-line-set": "adhoc_line_set", "/adhoc-line-remove": "adhoc_line_remove", "/adhoc-suggest": "adhoc_suggest",'
                       ' "/adhoc-delete": "adhoc_delete", "/adhoc-ready": "adhoc_ready", "/adhoc-pdf": "adhoc_pdf", "/adhoc-schedule": "adhoc_schedule",'
                       ' "/adhoc-send-cancel": "adhoc_send_cancel", "/adhoc-send-retry": "adhoc_send_retry", "/adhoc-send-mark": "adhoc_send_mark",'
-                      ' "/adhoc-withdraw": "adhoc_withdraw" };', js)
+                      ' "/adhoc-withdraw": "adhoc_withdraw",\n'
+                      '      "/billing-edit": "billing_edit", "/billing-create": "billing_create", "/no-pay-add": "no_pay_add",'
+                      ' "/no-pay-change": "no_pay_change", "/no-pay-remove": "no_pay_remove" };', js)
         # Piece 5 (Invoices and sending): the four pages sit under the menu item invoices, which opens /invoices;
         # /invoice-files, /send-cancel, /send-retry and /send-mark are post paths only.
         self.assertIn('"/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices"', js)
-        self.assertIn('not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc" };', js)
+        self.assertIn('not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc",\n'
+                      '      billing: "/billing", billing_changes: "/billing-changes", contracts: "/contracts", no_pay: "/no-pay" };', js)
         # Piece 6 (ad-hoc): the four pages sit under the menu item adhoc, which opens /adhoc; the other twelve action paths
         # are post paths only (/adhoc-not-paid and /adhoc-schedule are pages as well).
-        self.assertIn('"/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc" };', js)
+        self.assertIn('"/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc",\n'
+                      '      "/billing": "billing", "/billing-record": "billing", "/billing-missing": "billing", "/billing-add": "billing",'
+                      ' "/billing-changes": "billing_changes", "/contracts": "contracts", "/no-pay": "no_pay", "/no-pay-entry": "no_pay" };', js)
+        # Piece 7 (Brokers): the five action paths are post paths only, never pages.
+        for post_only in ("/billing-edit", "/billing-create", "/no-pay-add", "/no-pay-change", "/no-pay-remove"):
+            self.assertNotIn('"%s",' % post_only, js[js.index("const PAGES"):js.index("const ACT")])
+            self.assertNotIn('"%s"]' % post_only, js[js.index("const PAGES"):js.index("const ACT")])
+        # A refused act that carries a page (a refused Brokers form, call 8): the page is drawn through the same sanitised
+        # path, with the refused sentence, in place of going to the answer's address; an answer with no page is unchanged.
+        self.assertIn("if (r.refused === true && r.page && typeof r.page === \"object\")", js)
+        self.assertIn("say(parts.msg, message, true);", js)
         for post_only in ("/invoice-files", "/send-cancel", "/send-retry", "/send-mark", "/adhoc-create", "/adhoc-meter-add",
                           "/adhoc-line-set", "/adhoc-line-remove", "/adhoc-suggest", "/adhoc-delete", "/adhoc-ready", "/adhoc-pdf",
                           "/adhoc-send-cancel", "/adhoc-send-retry", "/adhoc-send-mark", "/adhoc-withdraw"):
@@ -965,8 +996,8 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn("c.disabled = true", js)
         # The footer says what is written, and no longer that nothing changes.
         self.assertIn("Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and "
-                      "their files, ad-hoc invoices and credits, send schedules and cancellations, reopens, retries and email "
-                      "outcomes you save here are written to dyce-prod straight away.", js)
+                      "their files, ad-hoc invoices and credits, billing records and no-pay list entries, send schedules and cancellations, "
+                      "reopens, retries and email outcomes you save here are written to dyce-prod straight away.", js)
         self.assertNotIn("Nothing on these pages changes", js)
         self.assertIn("body.append(dvSanitise(", js)
         self.assertIn("signal: AbortSignal.timeout(30000)", js)
@@ -1062,7 +1093,7 @@ class CommittedPagesTests(unittest.TestCase):
         self.assertIn('"/line": [CE_VIEW, CE_DECIDE]', stub)
         self.assertIn('"/finance": [CE_VIEW, CE_FINANCE_CHECK], "/finance-check": [CE_FINANCE_CHECK], "/finalise": [CE_VIEW, CE_APPROVE]', stub)
         self.assertIn('finance_check: CE_FINANCE_CHECK, check_billing: CE_APPROVE, finalise: CE_APPROVE', stub)
-        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true, invoicing: true, adhoc: true };", stub)
+        self.assertIn("var ceSignedOff = { viewing: true, deciding: true, building: true, approving: !CE_NOTYET, not_paid: true, invoicing: true, adhoc: true, brokers: true };", stub)
         # Piece 6 (ad-hoc invoices and credits): the tick after Invoices (sort 58), the switch, the four pages and fourteen
         # actions gated by it, and Ada Example (an example.test address), who holds View and Ad-hoc. The file op answers
         # adhoc_pdf with invented bytes, named by the document and no run.
@@ -1083,6 +1114,33 @@ class CommittedPagesTests(unittest.TestCase):
             self.assertIn('"path":"%s"' % path, block)
         self.assertIn('action=\\"/adhoc-suggest\\" data-ce-continue', block)
         self.assertIn('data-ce-file=\\"adhoc_pdf\\" data-adhoc=\\"7002\\"', block)
+        # Piece 7 (Brokers): the tick after Ad-hoc (sort 59), the switch, the eight pages and five actions gated by it, and Bri
+        # Example (an example.test address), who holds View and Brokers. The pages are drawn by the function's own views over
+        # invented values, for a person who can write and for one who can only read; a refused form answers with its page.
+        self.assertIn('{ code: "commission.brokers", tool: "Commission Engine", label: "Brokers" }', stub)
+        self.assertLess(stub.index('{ code: "commission.adhoc", tool: "Commission Engine"'),
+                        stub.index('{ code: "commission.brokers", tool: "Commission Engine"'))
+        self.assertLess(stub.index('{ code: "commission.brokers", tool: "Commission Engine"'), stub.index('{ code: "dpf.view"'))
+        self.assertIn('cebrokers: "bri.example@example.test"', stub)
+        self.assertIn('display_name: "Bri Example"', stub)
+        self.assertIn('grants: ["commission.view", "commission.brokers"]', stub)
+        self.assertIn('"/billing": [CE_VIEW, CE_BROKERS], "/billing-record": [CE_VIEW, CE_BROKERS], "/billing-missing": [CE_VIEW, CE_BROKERS],'
+                      ' "/billing-add": [CE_VIEW, CE_BROKERS], "/billing-changes": [CE_VIEW, CE_BROKERS], "/contracts": [CE_VIEW, CE_BROKERS],'
+                      ' "/no-pay": [CE_VIEW, CE_BROKERS], "/no-pay-entry": [CE_VIEW, CE_BROKERS]', stub)
+        self.assertIn("billing_edit: CE_BROKERS, billing_create: CE_BROKERS, no_pay_add: CE_BROKERS, no_pay_change: CE_BROKERS,"
+                      " no_pay_remove: CE_BROKERS", stub)
+        for path in ("/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts",
+                     "/no-pay", "/no-pay-entry"):
+            self.assertIn('"path":"%s"' % path, block)
+        self.assertIn('<form method=\\"post\\" action=\\"/billing-edit\\">', block)
+        self.assertIn('<form method=\\"post\\" action=\\"/no-pay-add\\">', block)
+        self.assertIn('"view+brokers"', block)
+        # A refused broker form is answered with 200, refused: true and the form drawn again (the stub's pin for the client).
+        self.assertIn("refused: true, page:", stub)
+        self.assertIn("    brokerRefusedPage: ", block)
+        self.assertIn("    brokerNotANumber: ", block)
+        # No type="month" or "date" or "number" is drawn: the sanitiser allows none.
+        self.assertNotRegex(block, r'type=\\"(month|date|number)\\"')
         # Apr26 is sent with invoices that match its Finance file (currentInvoices is the invented invoices'), so its
         # Finance file is a file, not the disagreement refusal; Mar26's is refused only for its usage month, as before.
         files = {}
@@ -1133,7 +1191,7 @@ class CommittedPagesTests(unittest.TestCase):
         # ?as=ceapprove: View with Finance check, Approve and Finance file, approving signed off;
         # with notyet=1 approving is not signed off, so each approving page, act and download refuses.
         for query in ("as=admin", "as=viewer", "as=ceview", "as=cedecide", "as=cebuild", "as=ceapprove",
-                      "as=ceapprove&notyet=1", "as=cenotpaid", "as=ceinvoice", "as=ceadhoc"):
+                      "as=ceapprove&notyet=1", "as=cenotpaid", "as=ceinvoice", "as=ceadhoc", "as=cebrokers"):
             with self.subTest(query=query):
                 r = subprocess.run(
                     [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
