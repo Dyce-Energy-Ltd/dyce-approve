@@ -60,6 +60,13 @@
 // meter line's suggestion not worked out yet (the Work out suggestions continue form), then worked out; the stub moves
 // on a step for each adhoc_suggest act. 7002, made ready for broker 31 from Not paid decision 9003, its PDF saved and
 // nothing scheduled, so May26's Not paid page marks line 503 as paid by it. CE_SAY gains the piece's sentences.
+//
+// Piece 7 (Brokers): a ninth person, who can view and keep brokers' billing records and the no-pay list (the stub's Bri
+// Example, an example.test address), and the Admin Example can too ("+brokers" in "who"); everyone who holds View reads the
+// eight pages, without the forms. Four invented brokers (a record with VAT, a record without, one with no record, one with no
+// broker number and no record), two billing changes, three contracts and two no-pay entries (11 open-ended, 12 closed), all
+// invented. CE_SAY gains the function's broker sentences and brokerRefusedPage: broker 1's edit form drawn again, by the
+// function's own view, after a VAT rate that is not a number, with the rate left as the marker the stub swaps for what was typed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -99,6 +106,9 @@ const sending = await load('sending.ts');
 const { NO_SUCH_INVOICE, NO_SUCH_EMAIL } = await load('invoice-downloads.ts');
 const { MESSAGE_GONE_REFUSAL } = await load('invoicing-writes.ts');
 const adhocSay = await load('adhoc-writes.ts');
+const brokerRules = await load('broker-billing-rules.ts');
+const noPayRules = await load('no-pay-rules.ts');
+const { billingRecordView } = await load('broker-pages.ts');
 const { ADHOC_SENTENCES } = await load('adhoc.ts');
 const { ONLY_RECIPIENT } = await import(pathToFileURL(join(folder, '..', 'commission-send', 'guard.ts')).href);
 const FIX = JSON.parse(readFileSync(join(folder, 'golden', 'fixtures.json'), 'utf8')).exceptions;
@@ -118,8 +128,13 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 // Example and Ivy Example hold the tick.
 // Piece 6: canAdhoc and canOpenAdhoc (the Ad-hoc tick, the adhoc piece counted as signed off); only Admin Example and
 // Ada Example hold the tick.
+// Piece 7: canBrokers (the Brokers tick, the piece counted as signed off) and canOpenBrokers (View or the tick, so everyone
+// here but the two who hold neither); only Admin Example and Bri Example hold the tick.
 const NO_ADHOC = { canAdhoc: false, canOpenAdhoc: false };
 const ADHOC = { canAdhoc: true, canOpenAdhoc: true };
+const NO_BROKERS = { canBrokers: false, canOpenBrokers: true };
+const NO_OPEN_BROKERS = { canBrokers: false, canOpenBrokers: false };
+const BROKERS = { canBrokers: true, canOpenBrokers: true };
 const NO_NP = { canRecordNotPaid: false, canOpenNotPaid: false };
 const NO_INVOICE = { canInvoice: false, canOpenInvoices: false };
 const INVOICE = { canInvoice: true, canOpenInvoices: true };
@@ -127,22 +142,24 @@ const NO_APPROVING = { canFinanceCheck: false, canApprove: false, canDownload: f
 const APPROVING = { canFinanceCheck: true, canApprove: true, canDownload: true };
 const OPENS_ALL = { canView: true, canOpenFinance: true, canOpenFinalise: true };
 const ADMIN = { email: 'admin.example@dyce-energy.co.uk', canDecide: true, canBuild: true, ...APPROVING, ...OPENS_ALL,
-  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE, ...ADHOC };
-const ADMIN_WHO = 'decide+build+approve+notpaid+invoice+adhoc';
+  canRecordNotPaid: true, canOpenNotPaid: true, ...INVOICE, ...ADHOC, ...BROKERS };
+const ADMIN_WHO = 'decide+build+approve+notpaid+invoice+adhoc+brokers';
 const PEOPLE = [[ADMIN_WHO, ADMIN], ['decide', { email: 'dee.example@dyce-energy.co.uk', canDecide: true, canBuild: false,
-    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, canView: true, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_APPROVING, ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, ...NO_OPEN_BROKERS, canView: true, canOpenFinance: false, canOpenFinalise: false }],
   ['view', { email: 'cy.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL, canOpenNotPaid: true, canRecordNotPaid: false,
-    ...NO_INVOICE, ...NO_ADHOC }],
+    ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
   ['view+build', { email: 'bea.example@dyce-energy.co.uk', canDecide: false, canBuild: true, ...NO_APPROVING,
-    ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, canView: false, canOpenFinance: false, canOpenFinalise: false }],
+    ...NO_NP, ...NO_INVOICE, ...NO_ADHOC, ...NO_OPEN_BROKERS, canView: false, canOpenFinance: false, canOpenFinalise: false }],
   ['view+approve', { email: 'fin.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
   ['view+notpaid', { email: 'nia.example@dyce-energy.co.uk', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE, ...NO_ADHOC }],
+    canOpenNotPaid: true, canRecordNotPaid: true, ...NO_INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
   ['view+invoice', { email: 'ivy.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE, ...NO_ADHOC }],
+    canOpenNotPaid: true, canRecordNotPaid: false, ...INVOICE, ...NO_ADHOC, ...NO_BROKERS }],
   ['view+adhoc', { email: 'ada.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
-    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...ADHOC }]];
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...ADHOC, ...NO_BROKERS }],
+  ['view+brokers', { email: 'bri.example@example.test', canDecide: false, canBuild: false, ...NO_APPROVING, ...OPENS_ALL,
+    canOpenNotPaid: true, canRecordNotPaid: false, ...NO_INVOICE, ...NO_ADHOC, ...BROKERS }]];
 
 // ---- the invented runs: June26 is the fixtures' run; Mar26 records the wrong usage month.
 const JUNE = '11111111-1111-4111-8111-111111111111';
@@ -207,7 +224,77 @@ function ordered(rows, order) {
   });
 }
 const currentRun = (token) => RUNS.filter((r) => r.month_token === token).sort((a, b) => b.revision - a.revision)[0] ?? null;
+// ---- Brokers (piece 7): four invented brokers, two with a billing record, and the reads the eight pages make over them. No
+// email column, no upfront figure and no real name or address: example.test only.
+const BROKERS_LIST = [
+  { broker_key: 1, broker_id: 101, broker_name: 'Example Brokers Ltd', status: 'active' },
+  { broker_key: 2, broker_id: 102, broker_name: 'Sample Partners', status: 'active' },
+  { broker_key: 3, broker_id: 103, broker_name: 'Illustrative Energy Brokers', status: 'active' },
+  { broker_key: 4, broker_id: null, broker_name: 'Specimen Agents', status: 'no_id' },
+];
+const BILLING_RECORDS = {
+  1: { broker_key: 1, sage_account_ref: '00000101', vat_registered: true, vat_number: 'GB000000001', vat_rate: '0.2000',
+    invoice_ref_prefix: 'EXAMPLEBR', created_at: '2026-12-01T10:30:00+00:00', created_by: 'maker.example@example.test',
+    updated_at: '2026-12-10T09:15:00+00:00', updated_by: 'phil.example@example.test', seen: '2026-12-10 09:15:00.123456+00' },
+  2: { broker_key: 2, sage_account_ref: null, vat_registered: false, vat_number: null, vat_rate: '0.0000',
+    invoice_ref_prefix: 'SAMPLEPT', created_at: '2026-12-02T11:00:00+00:00', created_by: 'maker.example@example.test',
+    updated_at: '2026-12-02T11:00:00+00:00', updated_by: 'maker.example@example.test', seen: '2026-12-02 11:00:00.654321+00' },
+};
+const BILLING_CONTACTS = { 1: 'accounts@example.test' };
+const BILLING_HISTORY = [
+  { history_id: '2', broker_key: 1, broker_name: 'Example Brokers Ltd', changed_at: '2026-12-10T09:15:00+00:00', changed_by: 'phil.example@example.test',
+    field: 'vat_number', old_value: null, new_value: 'GB000000001' },
+  { history_id: '1', broker_key: 1, broker_name: 'Example Brokers Ltd', changed_at: '2026-12-09T14:00:00+00:00', changed_by: 'phil.example@example.test',
+    field: 'vat_registered', old_value: 'false', new_value: 'true' },
+];
+const CONTRACT_ROWS = [
+  { hubspot_id: '90000001', broker_name: 'Example Brokers Ltd', fuel: 'Electricity', mpxn: '1900000000017', selected_supplier: 'Invented Supply',
+    contract_start_date: '2026-04-01', contract_end_date: '2028-03-31', contract_id: 'C-1001' },
+  { hubspot_id: '90000002', broker_name: 'Sample Partners', fuel: 'Gas', mpxn: '4500000001', selected_supplier: 'Invented Supply',
+    contract_start_date: '2026-02-01', contract_end_date: null, contract_id: 'C-1002' },
+  { hubspot_id: '90000003', broker_name: 'Example Brokers Ltd', fuel: 'Electricity', mpxn: '1900000000025', selected_supplier: 'Sample Power',
+    contract_start_date: '2025-11-15', contract_end_date: '2027-11-14', contract_id: null },
+];
+const NO_PAY_CURRENT = [
+  { broker_no_pay_id: '11', broker_id: 101, broker_name: 'Example Brokers Ltd', from_month: '2026-03-01', to_month: null,
+    reason: 'Clawback pending', set_by: 'phil.example@example.test', set_at: '2026-12-02T08:00:00+00:00' },
+  { broker_no_pay_id: '12', broker_id: 102, broker_name: 'Sample Partners', from_month: '2026-01-01', to_month: '2026-03-01',
+    reason: 'Contract dispute', set_by: 'phil.example@example.test', set_at: '2026-12-03T09:30:00+00:00' },
+];
+const NO_PAY_HISTORY = [
+  { ...NO_PAY_CURRENT[1], is_withheld: true, note: null, supersedes: '9' },
+  { ...NO_PAY_CURRENT[0], is_withheld: true, note: null, supersedes: null },
+  { broker_no_pay_id: '9', broker_id: 102, broker_name: 'Sample Partners', from_month: '2026-01-01', to_month: null, reason: 'Contract dispute',
+    set_by: 'phil.example@example.test', set_at: '2026-12-01T09:00:00+00:00', is_withheld: false, note: 'Period now closed', supersedes: null },
+];
+const BROKER_DB = {
+  billingList: async ({ q, vat }) => {
+    const rows = BROKERS_LIST.filter((b) => BILLING_RECORDS[b.broker_key]).map((b) => { const r = BILLING_RECORDS[b.broker_key];
+      return { ...b, sage_account_ref: r.sage_account_ref, invoice_ref_prefix: r.invoice_ref_prefix, vat_registered: r.vat_registered,
+        vat_number: r.vat_number, vat_rate: r.vat_rate, updated_by: r.updated_by, updated_at: r.updated_at }; })
+      .filter((r) => (vat === null || r.vat_registered === vat) && searchTerms(q ?? '').every((w) => [r.broker_name, r.sage_account_ref,
+        r.invoice_ref_prefix, r.vat_number].some((v) => (v ?? '').toLowerCase().includes(w.toLowerCase()))));
+    return { rows: copy(rows), total: rows.length };
+  },
+  billingRecord: async (key) => {
+    const broker = BROKERS_LIST.find((b) => b.broker_key === key) ?? null;
+    const record = BILLING_RECORDS[key] ?? null;
+    return copy({ record, broker, contact: BILLING_CONTACTS[key] ?? null, history: BILLING_HISTORY.filter((h) => h.broker_key === key),
+      taken: Object.values(BILLING_RECORDS).filter((r) => r.broker_key !== key).map((r) => r.invoice_ref_prefix) });
+  },
+  billingMissing: async () => copy(BROKERS_LIST.filter((b) => !BILLING_RECORDS[b.broker_key])),
+  billingChanges: async ({ field }) => {
+    const rows = BILLING_HISTORY.filter((h) => !field || h.field === field);
+    return { rows: copy(rows), total: rows.length, fields: [...new Set(BILLING_HISTORY.map((h) => h.field))].sort() };
+  },
+  contracts: async () => ({ rows: copy(CONTRACT_ROWS), more: false, copied_at: '2026-11-13T07:05:00+00:00',
+    choices: { fuel: ['Electricity', 'Gas'], live_status: ['Live'], supplier: ['Invented Supply', 'Sample Power'], channel: ['Broker'] } }),
+  noPay: async () => copy({ current: NO_PAY_CURRENT, history: NO_PAY_HISTORY,
+    brokers: BROKERS_LIST.filter((b) => b.broker_id !== null).map((b) => ({ broker_id: b.broker_id, broker_name: b.broker_name })) }),
+  noPayEntry: async (id) => copy(NO_PAY_CURRENT.find((e) => e.broker_no_pay_id === id) ?? null),
+};
 const db = {
+  ...BROKER_DB,
   runs: async ({ status, search, page }) => {
     const words = search.split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
     const rows = RUNS.filter((r) => (!status || r.status === status) && words.every((w) => r.month_token.toLowerCase().includes(w)))
@@ -526,6 +613,10 @@ const REQUESTS = [
   ['/adhoc-invoice', { id: ['7002'] }], ['/adhoc-schedule', { id: ['7002'] }],
   ['/adhoc-schedule', { id: ['7002'], confirm: ['1'], send_at: ['2026-11-20T10:00'] }],
   ['/adhoc-invoice', { id: ['7099'] }],
+  ['/billing', {}], ['/billing', { vat: ['yes'] }], ['/billing-record', { broker: ['1'] }], ['/billing-record', { broker: ['2'] }],
+  ['/billing-record', { broker: ['3'] }], ['/billing-record', { broker: ['99'] }],
+  ['/billing-missing', {}], ['/billing-add', { broker: ['3'] }], ['/billing-add', { broker: ['4'] }], ['/billing-add', { broker: ['1'] }],
+  ['/billing-changes', {}], ['/contracts', {}], ['/no-pay', {}], ['/no-pay-entry', { id: ['11'] }], ['/no-pay-entry', { id: ['99'] }],
 ];
 
 // A request's query from an address's or a form's pairs, every value kept.
@@ -724,6 +815,14 @@ const SAY = {
   adhocIncomplete: ADHOC_SENTENCES.incomplete, adhocPdfAlready: adhocSay.PDF_ALREADY_MESSAGE, adhocPdfMissing: ADHOC_SENTENCES.pdf_missing,
   adhocScheduled: sending.scheduledMessage('2026-11-20T10:00:00.000Z', 1), adhocMessageGone: MESSAGE_GONE_REFUSAL,
   adhocBlankWithdraw: adhocSay.BLANK_WITHDRAW_REFUSAL, adhocWithdrawn: adhocSay.withdrawnMessage(0),
+  brokerNotANumber: brokerRules.NOT_A_NUMBER, brokerFormRefusal: brokerRules.BROKER_FORM_REFUSAL,
+  brokerSaved: brokerRules.savedMessage('Example Brokers Ltd', ['vat_rate']), brokerCreated: brokerRules.createdMessage('Illustrative Energy Brokers'),
+  noPayAdded: noPayRules.ADDED_MESSAGE, noPayUpdated: noPayRules.UPDATED_MESSAGE,
+  // Broker 1's edit form drawn again by the function's own view after a VAT rate that is not a number: the typed rate is the
+  // marker the stub swaps for what was typed, and the sentence is the one above.
+  brokerRefusedPage: await billingRecordView(db, { broker: ['1'] }, NOW, ADMIN, { values: { sage_account_ref: '00000101',
+    vat_registered: 'on', vat_number: 'GB000000001', vat_rate: '@@rate@@', invoice_ref_prefix: 'EXAMPLEBR' },
+    errors: [brokerRules.NOT_A_NUMBER], seen: BILLING_RECORDS[1].seen }),
 };
 
 // ASCII only, and no "</" or "<!", so the stub is safe inside the page's <script>.

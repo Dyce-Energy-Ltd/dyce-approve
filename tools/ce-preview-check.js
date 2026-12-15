@@ -72,13 +72,22 @@
 // suggestions form (data-ce-continue) pressed once by itself, and the next page, with no such form, stops it; a typed
 // amount that is not a plain number is refused in place; Pick lines from Not paid posts the ticked line under
 // adhoc_lines_add and goes back to the draft. ?as=admin sees Ad-hoc after Invoices.
+// Brokers (piece 7), as Bri Example (?as=cebrokers: View and Brokers): the menu is View's Monthly run, then the Brokers group with
+// Billing records, Billing changes, Contracts and No-pay list, each with the laptop's description as its title (every person
+// who holds View has the group; the function draws the forms for the Brokers tick alone); Billing records opens the function's
+// list and a record opens under it; Save changes posts billing_edit with the record, the pin and the five fields as typed; a VAT
+// rate that is not a number is refused with the function's sentence, the form drawn again with the value as typed (an answer
+// that is refused and carries a page draws that page, with the sentence, in place of going to its address: call 8), and a
+// corrected form saves and goes back to the record; the No-pay list's Add form posts no_pay_add; an act answer with no page
+// still goes where it says. ?as=ceview opens a record read-only, with no form that posts.
 (() => {
   const PAGES = ["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker",
     "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job",
     "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record", "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",
-    "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule"];
+    "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule",
+    "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry"];
   const REFUSAL = "You do not have access to this. Ask Phil Brook to add it in DNA Admin.";
-  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away.";
+  const FOOT = "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, billing records and no-pay list entries, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away.";
   const NOT_YET = "This part of the Commission Engine is for Phil Brook only until he signs it off.";
   const WORKBOOK_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FILE_NOTE = "Both exports are of the whole run, not of the filter on screen, and the Finance file carries every line the effective answer is Yes on: the human decision where there is one, else the rules'. It is a draft and needs a named person's check before any money moves.";
@@ -86,8 +95,10 @@
   const FINALISE_DESC = "Shows whether the run can be approved, what is blocking it and where each item is fixed, and approves it when nothing is.";
   const MENU_RUN = ["Monthly run", "Lines", "Exceptions", "Decisions", "Finance checks", "Finalise", "Not paid", "Runs", "Availability"];
   // The first "Invoices" is the group's header, the second its Invoices item; Ad-hoc sits under the same header.
-  const MENU_INVOICES = [...MENU_RUN, "Invoices", "Invoices"];
-  const MENU_ALL = [...MENU_INVOICES, "Ad-hoc"];
+  // Brokers (piece 7) is the next group, opened by View or the Brokers tick, so every person who holds View has it.
+  const MENU_BROKERS = ["Brokers", "Billing records", "Billing changes", "Contracts", "No-pay list"];
+  const MENU_INVOICES = [...MENU_RUN, "Invoices", "Invoices", ...MENU_BROKERS];
+  const MENU_ALL = [...MENU_RUN, "Invoices", "Invoices", "Ad-hoc", ...MENU_BROKERS];
   const INVOICES_DESC = "The run's broker invoices and their total, set against the Finance file's payable total for the same run.";
   const NO_REASON = "Withholding payment needs a stated reason. This is the row that stops a broker being paid, and a blank reason is the one decision nobody can review later.";
   const HOSTILE = "<img src=x onerror=alert(1)>";
@@ -135,7 +146,7 @@
     check("the tab sits after Dashboard Pool and Pricing, before DPF figures and DNA Admin", tabs.indexOf("dashboard_pool") >= 0 && tabs.indexOf("dashboard_pool") < tabs.indexOf("pricing") && tabs.indexOf("pricing") + 1 === tabs.indexOf("commission") && tabs.indexOf("commission") + 1 === tabs.indexOf("dpf") && tabs.indexOf("dpf") < tabs.indexOf("dna_admin"), tabs.join(","));
     check("the tab is labelled and selected", text('#tabs button[data-tool="commission"]') === "Commission Engine" && $('#tabs button[data-tool="commission"]').getAttribute("aria-current") === "true");
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices and Ad-hoc", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
+    check("the side menu is Monthly run: Lines, Exceptions, Decisions, Finance checks, Finalise, Not paid, Runs, Availability; then Invoices, Ad-hoc and Brokers", JSON.stringify(side) === JSON.stringify(MENU_ALL), JSON.stringify(side));
     check("Finance checks and Finalise carry the laptop's descriptions", menu("finance") && menu("finance").title === FINANCE_DESC && menu("finalise").title === FINALISE_DESC && !menu("lines").hasAttribute("title"));
     check("Runs is marked", current() && current().item === "runs");
     check("the heading is the tool's", text("#ce > h1") === "Commission Engine");
@@ -783,7 +794,7 @@
   async function cenotpaid() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, Not paid after Finalise", JSON.stringify(side) === JSON.stringify(MENU_RUN), JSON.stringify(side));
+    check("the side menu is the whole Monthly run, Not paid after Finalise, then Brokers", JSON.stringify(side) === JSON.stringify([...MENU_RUN, ...MENU_BROKERS]), JSON.stringify(side));
     check("Not paid carries its description as its title", !!menu("not_paid") && menu("not_paid").title === "Decisions not to pay a broker or lines on an approved run, and why.", menu("not_paid") && menu("not_paid").title);
     // The function's own page: Not paid for the latest run (June26, a draft), with its note that a decision
     // can be recorded once the run is approved, under its own menu item, and no record link or form (no run to record on).
@@ -813,7 +824,7 @@
   async function ceinvoice() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run, then Invoices in its own group", JSON.stringify(side) === JSON.stringify(MENU_INVOICES), JSON.stringify(side));
+    check("the side menu is the whole Monthly run, then Invoices in its own group, then Brokers", JSON.stringify(side) === JSON.stringify(MENU_INVOICES), JSON.stringify(side));
     check("Invoices carries the laptop's description as its title", !!menu("invoices") && menu("invoices").title === INVOICES_DESC, menu("invoices") && menu("invoices").title);
     // The newest run (June26, a draft): no invoices, nothing to generate, nothing to save, nothing sent by itself.
     menu("invoices").click();
@@ -1033,7 +1044,7 @@
   async function ceadhoc() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is View's Monthly run, then Ad-hoc in the Invoices group", JSON.stringify(side) === JSON.stringify([...MENU_RUN, "Invoices", "Ad-hoc"]), JSON.stringify(side));
+    check("the side menu is View's Monthly run, then Ad-hoc in the Invoices group, then Brokers", JSON.stringify(side) === JSON.stringify([...MENU_RUN, "Invoices", "Ad-hoc", ...MENU_BROKERS]), JSON.stringify(side));
     check("Ad-hoc carries its description as its title, and Invoices is not offered", !!menu("adhoc") && menu("adhoc").title === ADHOC_DESC && !menu("invoices"), menu("adhoc") && menu("adhoc").title);
     // The list: every invented document, newest made first, with the New ad-hoc invoice form.
     menu("adhoc").click();
@@ -1116,10 +1127,82 @@
     } else check("the draft links to Pick lines from Not paid", false);
     check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
   }
+  // ---------- Brokers (piece 7)
+  const BROKERS_CRUMB = "Commission Engine / Brokers / ";
+  const BILLING_DESC = "Each broker's billing details, such as the Sage account reference, invoice prefix and VAT number.";
+  const CHANGES_DESC = "Every change made to a broker billing record, newest first, with who made it.";
+  const CONTRACTS_DESC = "The contract book loaded from HubSpot, searchable by HubSpot id, meter, contract id or broker.";
+  const NO_PAY_DESC = "The brokers whose commission is withheld, for which months and why, and where a broker is added to the list or taken off it.";
+  const NOT_A_NUMBER = "Enter a number.";
+  const SAVED_RECORD = /^Saved Example Brokers Ltd: 1 field changed \(vat_rate\)\./;
+  async function cebrokers() {
+    if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
+    const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
+    check("the side menu is View's Monthly run, then the Brokers group", JSON.stringify(side) === JSON.stringify([...MENU_RUN, ...MENU_BROKERS]), JSON.stringify(side));
+    check("the four items carry the laptop's descriptions as their titles", menu("billing") && menu("billing").title === BILLING_DESC && menu("billing_changes") && menu("billing_changes").title === CHANGES_DESC &&
+      menu("contracts") && menu("contracts").title === CONTRACTS_DESC && menu("no_pay") && menu("no_pay").title === NO_PAY_DESC, [BILLING_DESC].join());
+    // Billing records: the list, then a record under the same item.
+    menu("billing").click();
+    await until(() => heading() === "Billing records" && settled());
+    check("Billing records opens the function's list under its own item", heading() === "Billing records" && current().item === "billing" && text("#crumb") === BROKERS_CRUMB + "Billing records" &&
+      JSON.stringify(lastCall().args) === '{"path":"/billing","query":{}}' && !!link("/billing-record?broker=1") && !!link("/billing-missing") && acts().length === 0, heading() + " / " + text("#crumb"));
+    link("/billing-record?broker=1").click();
+    await until(() => heading() === "Example Brokers Ltd" && settled());
+    check("a record opens under Billing records, with its edit form and the five fields", heading() === "Example Brokers Ltd" && current().item === "billing" && !!$('#ce form[method="post"][action="/billing-edit"]') &&
+      ["sage_account_ref", "vat_registered", "vat_number", "vat_rate", "invoice_ref_prefix"].every((n) => !!$(`#ce form[action="/billing-edit"] [name="${n}"]`)), text("#ce .ce-body").slice(0, 300));
+    check("no field outside the five is drawn", !$('#ce [name="commission_email"], #ce [name="email_from"], #ce [name="email_to"], #ce [name="email_cc"], #ce [name="upfront_commission"]'));
+    // A refused save with a page: the form is drawn again with the value as typed and the sentence, with no move.
+    const rate = () => $('#ce form[action="/billing-edit"] input[name="vat_rate"]');
+    rate().value = "abc";
+    const n = acts().length, calls = pageCalls().length;
+    $$("#ce button").find((b) => b.textContent === "Save changes").click();
+    await until(() => acts().length > n && refused() && settled());
+    const a = lastAct();
+    check("Save changes posts billing_edit with the record, the pin and the fields as typed", a.action === "billing_edit" && a.args.fields.broker[0] === "1" && !!a.args.fields.seen[0] && a.args.fields.vat_rate[0] === "abc" &&
+      ["sage_account_ref", "vat_registered", "vat_number", "invoice_ref_prefix"].every((k) => k in a.args.fields || k === "vat_registered"), JSON.stringify(a && a.args));
+    check("a refused answer that carries a page shows its sentence and draws that page, with the typed value kept and no page asked for", msg() === NOT_A_NUMBER && refused() && heading() === "Example Brokers Ltd" &&
+      !!rate() && rate().value === "abc" && pageCalls().length === calls && current().item === "billing", msg() + " / " + (rate() && rate().value) + " / " + (pageCalls().length - calls));
+    check("the drawn form is live again and carries the pin it was opened with", !rate().disabled && $$("#ce form[action=\"/billing-edit\"] input[type=\"hidden\"]").some((i) => i.name === "seen" && i.value === a.args.fields.seen[0]), "");
+    // Corrected: saved, and the record is asked for again.
+    rate().value = "0.2";
+    $$("#ce button").find((b) => b.textContent === "Save changes").click();
+    await until(() => acts().length > n + 1 && !refused() && settled() && SAVED_RECORD.test(msg()));
+    check("a corrected save goes where the answer says, with its sentence", lastAct().args.fields.vat_rate[0] === "0.2" && SAVED_RECORD.test(msg()) && !refused() && heading() === "Example Brokers Ltd" &&
+      pageCalls().length === calls + 1 && JSON.stringify(lastCall().args) === '{"path":"/billing-record","query":{"broker":["1"]}}', msg() + " " + JSON.stringify(lastCall().args));
+    // Billing changes and Contracts open under their own items.
+    menu("billing_changes").click();
+    await until(() => heading() === "Billing changes" && settled());
+    check("Billing changes opens under its own item", heading() === "Billing changes" && current().item === "billing_changes" && text("#crumb") === BROKERS_CRUMB + "Billing changes", heading());
+    menu("contracts").click();
+    await until(() => heading() === "Contracts" && settled());
+    check("Contracts opens under its own item, with no form that posts", heading() === "Contracts" && current().item === "contracts" && !$('#ce form[method="post"]'), heading());
+    // No-pay list: the Add form posts no_pay_add; the entry opens under the same item.
+    menu("no_pay").click();
+    await until(() => heading() === "No-pay list" && settled());
+    check("No-pay list opens with the Add form, its months as text", heading() === "No-pay list" && current().item === "no_pay" && !!$('#ce form[method="post"][action="/no-pay-add"]') &&
+      !$('#ce input[type="month"], #ce input[type="date"]') && $$('#ce form[action="/no-pay-add"] input[type="text"]').some((i) => i.name === "from"), text("#ce .ce-body").slice(0, 300));
+    const add = $('#ce form[action="/no-pay-add"]');
+    if (add) {
+      add.querySelector('select[name="broker"]').selectedIndex = 1;
+      add.querySelector('input[name="from"]').value = "2026-12";
+      add.querySelector('input[name="reason"]').value = "Clawback pending";
+      const k = acts().length;
+      $$("button", add).find((b) => b.textContent === "Add to the list").click();
+      await until(() => acts().length > k && settled());
+      const f = lastAct();
+      check("Add to the list posts no_pay_add with the broker, the month and the reason as typed", f.action === "no_pay_add" && f.args.fields.from[0] === "2026-12" && f.args.fields.reason[0] === "Clawback pending" &&
+        !!f.args.fields.broker[0], JSON.stringify(f && f.args));
+      check("an answer with no page goes where it says, with its sentence", heading() === "No-pay list" && !refused() && msg() === "Added to the no-pay list. It applies from the next build.", msg());
+    }
+    link("/no-pay-entry?id=11").click();
+    await until(() => heading() === "No-pay list entry" && settled());
+    check("an entry opens under No-pay list, with its Change and Take off forms", current().item === "no_pay" && !!$('#ce form[action="/no-pay-change"]') && !!$('#ce form[action="/no-pay-remove"]'), heading());
+    check("nothing is stored but the hub's token and last place", Object.keys(localStorage).sort().join(",") === "dyce.hub.token,dyce.hub.where" && sessionStorage.length === 0, Object.keys(localStorage).join(","));
+  }
   async function ceapprove() {
     if (!(await until(() => heading() === "Runs"))) { check("Runs is drawn", false, text("#main").slice(0, 300)); return; }
     const side = $$("#sidemenu > *").map((n) => n.textContent.trim());
-    check("the side menu is the whole Monthly run", JSON.stringify(side) === JSON.stringify(MENU_RUN), JSON.stringify(side));
+    check("the side menu is the whole Monthly run, then Brokers", JSON.stringify(side) === JSON.stringify([...MENU_RUN, ...MENU_BROKERS]), JSON.stringify(side));
     if (q.get("notyet") !== "1") { await approving("fin.example@dyce-energy.co.uk"); return; }
     for (const id of ["finance", "finalise"]) {
       menu(id).click();
@@ -1162,6 +1245,15 @@
     menu("lines").click();
     await until(() => heading() === "Lines" && $("#ce .ce-table"));
     check("no downloads without the Finance file tick", !$("#ce .ce-files"));
+    // Brokers (piece 7) read-only: View opens the group, a record shows its values with no form that posts, and so does No-pay list.
+    menu("billing").click();
+    await until(() => heading() === "Billing records" && settled());
+    link("/billing-record?broker=1").click();
+    await until(() => heading() === "Example Brokers Ltd" && settled());
+    check("View opens a billing record read-only, with no form that posts", heading() === "Example Brokers Ltd" && !$('#ce form[method="post"]') && /do not hold the permission to edit/.test(text("#ce .ce-body")), text("#ce .ce-body").slice(0, 300));
+    menu("no_pay").click();
+    await until(() => heading() === "No-pay list" && settled());
+    check("View opens the No-pay list with no Add form", heading() === "No-pay list" && !$("#ce form"), heading());
     check("nothing is sent", acts().length === 0 && fileCalls().length === 0, JSON.stringify(acts()));
   }
 
@@ -1211,5 +1303,5 @@
     check("signing out stops the asks", jobCalls("/build-job", "42").length >= 2 && pageCalls().length === after && !$("#ce"), after + " then " + pageCalls().length);
   }
 
-  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : as === "ceinvoice" ? ceinvoice() : as === "ceadhoc" ? ceadhoc() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
+  (as === "viewer" ? viewer() : as === "ceview" ? ceview() : as === "cedecide" ? cedecide() : as === "cebuild" ? cebuild() : as === "ceapprove" ? ceapprove() : as === "cenotpaid" ? cenotpaid() : as === "ceinvoice" ? ceinvoice() : as === "ceadhoc" ? ceadhoc() : as === "cebrokers" ? cebrokers() : admin()).catch((e) => check("the check ran to the end", false, e && e.stack)).finally(done);
 })();

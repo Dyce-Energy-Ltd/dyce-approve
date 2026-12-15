@@ -81,6 +81,14 @@
   // line has no suggestion the page draws Work out suggestions marked data-ce-continue, pressed by keepSaving as Save
   // the remaining files is, one month a round. Every email goes to Phil only; the function checks the tick and the
   // adhoc switch on every call.
+  //
+  // Piece 7 (Brokers, plan 2026-12-15-commission-piece-7). Billing records (/billing, with /billing-record, /billing-missing and
+  // /billing-add under it), Billing changes (/billing-changes), Contracts (/contracts) and No-pay list (/no-pay, with
+  // /no-pay-entry under it) are the four menu items of the Brokers group, each opening with View or the Brokers tick. Their
+  // forms post the five broker actions: /billing-edit, /billing-create, /no-pay-add, /no-pay-change and /no-pay-remove, which
+  // are post paths only. A refused broker form is answered with refused: true and page, the form drawn again with what was
+  // typed and the sentences: act() draws that page, through the same sanitiser, and shows the message as the refused sentence,
+  // in place of going to the answer's address (Phil's call 8). The function checks the tick and the brokers switch on every call.
   // Inlined into hub.html's script by build.py (the COMMISSION_JS include), so it uses the hub's token, me,
   // gen, where, TOOLS, ticks, el, $, say, explain, showSignIn, setCrumb, keepWhere, dvSanitise, CE_FINANCE_FILE,
   // PR_XLSX and CeFiles.
@@ -89,14 +97,16 @@
     // The function's pages (core.ts PAGE_PIECE). A link or form to any other address is not followed.
     const PAGES = new Set(["/runs", "/run", "/lines", "/line", "/exceptions", "/decisions", "/decision", "/decide", "/set-broker", "/choose-broker", "/resolve", "/availability", "/availability-month", "/build-job", "/load-job", "/finance", "/finance-check", "/finalise", "/not-paid", "/not-paid-record",
       "/invoices", "/invoice-generate", "/send-schedule", "/run-reopen",
-      "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule"]);
+      "/adhoc", "/adhoc-invoice", "/adhoc-not-paid", "/adhoc-schedule",
+      "/billing", "/billing-record", "/billing-missing", "/billing-add", "/billing-changes", "/contracts", "/no-pay", "/no-pay-entry"]);
     // A form that posts is an act call; its path names the action. /uplift, /check-billing, /not-paid-withdraw,
-    // /invoice-files, /send-cancel, /send-retry, /send-mark and the ad-hoc paths but /adhoc-not-paid and /adhoc-schedule
-    // are form actions only, never pages.
+    // /invoice-files, /send-cancel, /send-retry, /send-mark, the ad-hoc paths but /adhoc-not-paid and /adhoc-schedule, and the
+    // five broker paths are form actions only, never pages.
     const ACT = { "/decide": "decide", "/uplift": "enter_uplift", "/set-broker": "set_broker", "/choose-broker": "choose_broker", "/resolve": "resolve", "/build": "build", "/load": "load", "/finance-check": "finance_check", "/check-billing": "check_billing", "/finalise": "finalise",
       "/not-paid": "not_paid", "/not-paid-withdraw": "not_paid_withdraw",
       "/invoice-generate": "generate", "/invoice-files": "invoice_files", "/send-schedule": "schedule", "/send-cancel": "send_cancel", "/run-reopen": "reopen", "/send-retry": "send_retry", "/send-mark": "send_mark",
-      "/adhoc-create": "adhoc_create", "/adhoc-not-paid": "adhoc_lines_add", "/adhoc-meter-add": "adhoc_meter_add", "/adhoc-line-set": "adhoc_line_set", "/adhoc-line-remove": "adhoc_line_remove", "/adhoc-suggest": "adhoc_suggest", "/adhoc-delete": "adhoc_delete", "/adhoc-ready": "adhoc_ready", "/adhoc-pdf": "adhoc_pdf", "/adhoc-schedule": "adhoc_schedule", "/adhoc-send-cancel": "adhoc_send_cancel", "/adhoc-send-retry": "adhoc_send_retry", "/adhoc-send-mark": "adhoc_send_mark", "/adhoc-withdraw": "adhoc_withdraw" };
+      "/adhoc-create": "adhoc_create", "/adhoc-not-paid": "adhoc_lines_add", "/adhoc-meter-add": "adhoc_meter_add", "/adhoc-line-set": "adhoc_line_set", "/adhoc-line-remove": "adhoc_line_remove", "/adhoc-suggest": "adhoc_suggest", "/adhoc-delete": "adhoc_delete", "/adhoc-ready": "adhoc_ready", "/adhoc-pdf": "adhoc_pdf", "/adhoc-schedule": "adhoc_schedule", "/adhoc-send-cancel": "adhoc_send_cancel", "/adhoc-send-retry": "adhoc_send_retry", "/adhoc-send-mark": "adhoc_send_mark", "/adhoc-withdraw": "adhoc_withdraw",
+      "/billing-edit": "billing_edit", "/billing-create": "billing_create", "/no-pay-add": "no_pay_add", "/no-pay-change": "no_pay_change", "/no-pay-remove": "no_pay_remove" };
     // The side menu item each page sits under, and the page each item opens.
     const ITEM = { "/runs": "runs", "/run": "runs", "/lines": "lines", "/line": "lines", "/exceptions": "exceptions",
       "/decisions": "decisions", "/decision": "decisions", "/decide": "lines", "/set-broker": "exceptions",
@@ -104,8 +114,10 @@
       "/build-job": "availability", "/load-job": "availability", "/finance": "finance", "/finance-check": "finance", "/finalise": "finalise",
       "/not-paid": "not_paid", "/not-paid-record": "not_paid",
       "/invoices": "invoices", "/invoice-generate": "invoices", "/send-schedule": "invoices", "/run-reopen": "invoices",
-      "/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc" };
-    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc" };
+      "/adhoc": "adhoc", "/adhoc-invoice": "adhoc", "/adhoc-not-paid": "adhoc", "/adhoc-schedule": "adhoc",
+      "/billing": "billing", "/billing-record": "billing", "/billing-missing": "billing", "/billing-add": "billing", "/billing-changes": "billing_changes", "/contracts": "contracts", "/no-pay": "no_pay", "/no-pay-entry": "no_pay" };
+    const START = { lines: "/lines", exceptions: "/exceptions", decisions: "/decisions", runs: "/runs", availability: "/availability", finance: "/finance", finalise: "/finalise", not_paid: "/not-paid", invoices: "/invoices", adhoc: "/adhoc",
+      billing: "/billing", billing_changes: "/billing-changes", contracts: "/contracts", no_pay: "/no-pay" };
     // What the function counts as blank in a reason (pystr.ts BLANK_CHARACTERS, the laptop's
     // decisions.BLANK_CHARACTERS), and the laptop's sentence for a No without one (deciding.ts).
     const BLANK = " \u00a0\t\r\n";
@@ -176,7 +188,7 @@
       const msg = el("div", { class: "msg", role: "status", "aria-live": "polite", hidden: true });
       const body = el("section", { class: "ce-body" });
       const r = el("div", { id: "ce" }, el("h1", {}, "Commission ", el("em", { text: "Engine" })), msg, body,
-        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away." }));
+        el("footer", { class: "ce-foot", text: "Data class: Red. Source: dyce-prod, the commission tables. Decisions, uplifts, brokers, resolutions, finance checks, approvals, Not paid records, invoices and their files, ad-hoc invoices and credits, billing records and no-pay list entries, send schedules and cancellations, reopens, retries and email outcomes you save here are written to dyce-prod straight away." }));
       parts = { msg, body };
       r.addEventListener("click", onClick);
       r.addEventListener("auxclick", (e) => { const a = e.target.closest("a"); if (a && body.contains(a)) e.preventDefault(); });
@@ -287,6 +299,16 @@
       }
       if (!still(n)) return;
       const message = typeof r.message === "string" ? r.message : "";
+      // A refused form that carries its page (a Brokers form, call 8): that page is drawn, with the sentence as the refused one,
+      // so what was typed stays; nothing is asked for. Any other answer goes where it says, as below.
+      if (r.refused === true && r.page && typeof r.page === "object") {
+        const t = target(typeof r.go === "string" ? r.go : "") || from;
+        say(parts.msg, message, true);
+        draw(r.page, t);
+        back(keep, null);
+        root.removeAttribute("aria-busy");
+        return;
+      }
       const t = target(typeof r.go === "string" ? r.go : "") || from;
       // The page shown, or the form's own next on the same path: the function writes next as "this
       // page" with run=<month> first (exceptions.ts herePath), while the menu opened it with no query.
