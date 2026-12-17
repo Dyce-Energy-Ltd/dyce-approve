@@ -897,6 +897,7 @@
   // [category, how many]: 28 meters across the five types.
   var JF_MIX = [["Traditional", 9], ["Advanced", 5], ["Smart", 6], ["Gas", 5], ["Unknown", 3]];
   var JF_ELEC = ["f_d0217", "f_d0260", "f_d0311", "f_d0149", "f_d0150", "f_d0268", "f_d0086", "f_d0010", "f_d0019"];
+  var JF_IF = ["f_if_021", "f_if_040", "f_if_041"];
   var JF_GAS = ["f_tmc_u06", "f_asn", "f_brr"];
   function jfPad(n, w) { var s = String(n); while (s.length < w) s = "0" + s; return s; }
   // Yes or No by a fixed pattern, so the preview looks the same every time.
@@ -920,20 +921,26 @@
         if (cat !== "Traditional") r.f_d0149 = "N/A";
         if (cat === "Advanced") r.f_d0150 = "N/A";
         if (cat === "Unknown") { r.f_d0150 = "No"; r.f_d0268 = "No"; }
+        // Registration: a D0217, an IF-001 or both; an IF-001 makes the meter Migrated, as do some others.
+        var if001 = !gas && i % 3 === 0;
+        r.registration = gas ? "Not applicable" : [r.f_d0217 === "Yes" ? "D0217" : "", if001 ? "IF-001" : ""].filter(Boolean).join(" and ") || "Not received";
+        r.mhhs_state = gas ? "Not applicable" : if001 || i % 4 === 1 ? "Migrated" : i % 2 ? "Not migrated" : "Unknown";
+        JF_IF.forEach(function (c, k) { r[c] = gas || r.mhhs_state === "Not migrated" ? "N/A" : r.mhhs_state === "Migrated" ? jfYes(i, k + 9) : "No"; });
+        if (r.mhhs_state === "Migrated") ["f_d0086", "f_d0019"].forEach(function (c) { if (r[c] === "No") r[c] = "N/A"; });
         var smartMtd = ["D0150", "D0268", "D0150 and D0268", "Not received"][j % 4];
         r.mtd = cat === "Traditional" ? (r.f_d0150 === "Yes" ? "D0150" : "Not received")
           : cat === "Advanced" ? (r.f_d0268 === "Yes" ? "D0268" : "Not received")
           : cat === "Smart" ? smartMtd : gas ? (r.f_tmc_u06 === "Yes" ? "TMC" : "Not received") : "Not received";
-        var need = cat === "Traditional" ? [["D0217", r.f_d0217], ["D0150", r.f_d0150]]
-          : cat === "Advanced" ? [["D0217", r.f_d0217], ["D0268", r.f_d0268]]
-          : cat === "Smart" ? [["D0217", r.f_d0217], ["MTD", r.mtd !== "Not received" ? "Yes" : "No"]]
-          : gas ? [["TMC with U06", r.f_tmc_u06]] : [["D0217", r.f_d0217], ["D0150 or D0268", "No"]];
+        var reg = ["Registration (D0217 or IF-001)", r.registration !== "Not received" ? "Yes" : "No"];
+        var need = cat === "Traditional" ? [reg, ["D0150", r.f_d0150]]
+          : cat === "Advanced" ? [reg, ["D0268", r.f_d0268]]
+          : cat === "Smart" ? [reg, ["MTD", r.mtd !== "Not received" ? "Yes" : "No"]]
+          : gas ? [["TMC with U06", r.f_tmc_u06]] : [reg, ["D0150 or D0268", "No"]];
         var missing = need.filter(function (x) { return x[1] !== "Yes"; }).map(function (x) { return x[0]; });
         r.billable = missing.length ? "No" : "Yes";
         r.needed_to_bill = need.map(function (x) { return x[0]; }).join(", ");
         r.missing = missing.length ? missing.join(", ") : null;
         r.meter_type = "Demo";
-        r.mhhs_state = "Demo";
         r.ssc = gas ? null : jfPad(i, 4);
         r.d0086_received = gas ? "N/A" : r.f_d0086;
         rows.push(r);

@@ -13,6 +13,7 @@
     const SVG = "http://www.w3.org/2000/svg";
     // Each flow column: its code (the header) and full name (the header's tooltip and the tiles).
     const FLOWS = {
+      registration: ["Registration", "Registration: a D0217 confirmation or an MHHS IF-001 change of supplier"],
       f_d0217: ["D0217", "Registration confirmation"],
       f_d0150: ["D0150", "NHH meter details"],
       f_d0268: ["D0268", "HH meter details"],
@@ -22,6 +23,9 @@
       f_d0086: ["D0086", "Opening readings"],
       f_d0010: ["D0010", "Meter readings"],
       f_d0019: ["D0019", "Annual consumption"],
+      f_if_021: ["IF-021", "Half-hourly usage (MHHS)"],
+      f_if_040: ["IF-040", "Annual consumption (MHHS)"],
+      f_if_041: ["IF-041", "Smart and advanced readings (MHHS)"],
       mtd: ["MTD", "Meter technical details (D0150 or D0268)"],
       f_tmc_u06: ["TMC with U06", "Registration and meter details"],
       f_asn: ["ASN", "Association notification"],
@@ -30,25 +34,28 @@
     // need: "needed" to bill, "expected" for a new meter, or "confirm" (the smart meter's technical
     // details, which Methodia have still to name).
     const N = "needed", E = "expected";
-    const ELEC_EXPECTED = [["f_d0260", E], ["f_d0311", E], ["f_d0086", E], ["f_d0010", E], ["f_d0019", E]];
+    const ELEC_EXPECTED = [["f_d0260", E], ["f_d0311", E], ["f_d0086", E], ["f_d0010", E], ["f_d0019", E], ["f_if_021", E], ["f_if_040", E]];
+    // The line every electricity tab ends on: what changes for a meter that has moved to MHHS.
+    const MHHS_LINE = "For a meter that has moved to MHHS (the MHHS column says Migrated), D0086 and D0019 stop and show N/A when none came: half-hourly usage (IF-021) and annual consumption (IF-040) take their place. For a meter not yet migrated, the IF columns show N/A.";
+    const REG = "Needed to bill: a registration, which is a D0217 confirmation or, for a meter moving to MHHS, an IF-001 change of supplier,";
     const TYPES = [
       { cat: "Traditional", tab: "Non-half-hourly (D0150)", pill: "Non-half-hourly", heading: "Non-half-hourly meters (D0150)",
-        flows: [["f_d0217", N], ["f_d0150", N], ["f_d0260", E], ["f_d0149", E], ["f_d0311", E], ["f_d0086", E], ["f_d0010", E], ["f_d0019", E]],
-        intro: ["Needed to bill: the registration confirmation (D0217) and the NHH meter details (D0150). The other flows are expected for a new non-half-hourly meter: without readings, a bill is estimated."] },
+        flows: [["registration", N], ["f_d0150", N], ["f_d0260", E], ["f_d0149", E], ["f_d0311", E], ["f_d0086", E], ["f_d0010", E], ["f_d0019", E], ["f_if_021", E], ["f_if_040", E]],
+        intro: [`${REG} and the NHH meter details (D0150). The other flows are expected for a new non-half-hourly meter: without readings, a bill is estimated.`, MHHS_LINE] },
       { cat: "Advanced", tab: "Half-hourly capable (D0268)", pill: "Half-hourly capable", heading: "Half-hourly capable meters (D0268)",
-        flows: [["f_d0217", N], ["f_d0268", N], ...ELEC_EXPECTED],
+        flows: [["registration", N], ["f_d0268", N], ...ELEC_EXPECTED],
         intro: ["These meters can record half-hourly data. That does not mean they are settled half-hourly.",
-          "Needed to bill: the registration confirmation (D0217) and the HH meter details (D0268). Opening readings, meter readings and annual consumption are expected while a meter is settled non-half-hourly, as every one here with a D0217 is. How Jellyfish read these meters is still to be confirmed."] },
+          `${REG} and the HH meter details (D0268). How Jellyfish read these meters is still to be confirmed.`, MHHS_LINE] },
       { cat: "Smart", tab: "Smart", pill: "Smart", heading: "Smart meters",
-        flows: [["f_d0217", N], ["mtd", "confirm"], ...ELEC_EXPECTED],
-        intro: [["Why these are classed as smart:", " the registration confirmation (D0217) names the meter as SMETS1 or SMETS2, or the meter details (D0150 or D0312) give a smart meter type (S1 or S2). SMETS1 and SMETS2 are the two generations of smart meter."],
-          "Needed to bill: the registration confirmation (D0217), plus meter technical details that Methodia have still to name. The meter technical details column shows what has arrived so far. The other flows are expected while the meter is settled non-half-hourly."] },
+        flows: [["registration", N], ["mtd", "confirm"], ...ELEC_EXPECTED, ["f_if_041", E]],
+        intro: [["Why these are classed as smart:", " the registration confirmation (D0217) names the meter as SMETS1 or SMETS2, or the meter details (D0150 or D0312) give a smart meter type (S1 or S2), or, where those say nothing, the MHHS site information (IF-002) does. SMETS1 and SMETS2 are the two generations of smart meter."],
+          `${REG} plus meter technical details that Methodia have still to name. The meter technical details column shows what has arrived so far. Smart and advanced readings (IF-041) are expected once the meter has moved to MHHS.`, MHHS_LINE] },
       { cat: "Gas", tab: "Gas", pill: "Gas", heading: "Gas meters",
         flows: [["f_tmc_u06", N], ["f_asn", E], ["f_brr", E]],
         intro: ["Needed to bill: a TMC file with a U06 record, which is the gas registration and carries the meter details. One sample is behind this rule. Calorific values (SC9) are also needed but arrive monthly for all sites, not per meter. Which gas file brings the opening read is not established."] },
       { cat: "Unknown", tab: "Type not known", pill: "Type not known", heading: "Electricity meters, type not known yet",
-        flows: [["f_d0217", N], ...ELEC_EXPECTED],
-        intro: ["No NHH meter details (D0150) or HH meter details (D0268) have arrived for these meters, so a non-half-hourly meter cannot be told from a half-hourly capable one, and none of them can be billed yet. The type and its needed flow become clear when one of those arrives."] },
+        flows: [["registration", N], ...ELEC_EXPECTED, ["f_if_041", E]],
+        intro: ["No NHH meter details (D0150) or HH meter details (D0268) have arrived for these meters, so a non-half-hourly meter cannot be told from a half-hourly capable one, and none of them can be billed yet. The type and its needed flow become clear when one of those arrives.", MHHS_LINE] },
     ];
     const BILLABLE_TIP = "Billable: the meter has the flows needed to bill";
     // The columns every table starts with, then the type's flows.
@@ -60,6 +67,9 @@
       { col: "contract_end_date", label: "Contract end", kind: "date" },
       { col: "billable", label: "Billable", kind: "light", title: BILLABLE_TIP, options: ["Yes", "No"] },
     ];
+    // Electricity tables end with the MHHS state: a list filter, matched exactly, so Migrated does
+    // not also find Not migrated.
+    const MHHS_COL = { col: "mhhs_state", label: "MHHS", kind: "text", title: "MHHS: Migrated once an MHHS registration or data service message has arrived", options: ["Migrated", "Not migrated", "Unknown"] };
     const SEARCHED = ["mpxn", "business_name", "meter_number"];
     const COLLATE = new Intl.Collator("en-GB", { numeric: true, sensitivity: "base" });
 
@@ -78,13 +88,15 @@
     const text = (v) => (v == null ? "" : String(v));
     const state = (c) => tables[c] || (tables[c] = { sort: null, filt: {} });
     // Received: Yes, or for the meter technical details any flow named (not "Not received").
-    const has = (col, v) => (col === "mtd" ? !!v && v !== "Not received" : v === "Yes");
+    const NAMED = ["mtd", "registration"];
+    const has = (col, v) => (NAMED.includes(col) ? !!v && v !== "Not received" : v === "Yes");
     const notApplicable = (v) => v === "N/A" || v === "Not applicable";
     // A date as DD/MM/YYYY (the database gives YYYY-MM-DD); an en dash when there is none.
     const ddmmyyyy = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(v)); return m ? `${m[3]}/${m[2]}/${m[1]}` : (text(v) || "–"); };
     const shown = (c, r) => (c.kind === "date" ? ddmmyyyy(r[c.col]) : text(r[c.col]));
     const billableOf = (list) => list.filter((r) => r.billable === "Yes").length;
-    const columns = (t) => [...BASE, ...t.flows.map(([col, need]) => ({ col, need, kind: "light", label: FLOWS[col][0], title: FLOWS[col][1] }))];
+    const columns = (t) => [...BASE, ...t.flows.map(([col, need]) => ({ col, need, kind: "light", label: FLOWS[col][0], title: FLOWS[col][1] })),
+      ...(t.cat === "Gas" ? [] : [MHHS_COL])];
 
     // ---------- the tool
     function show(it, g) {
@@ -228,8 +240,8 @@
       for (const [col, need] of t.flows) {
         const apply = list.filter((r) => !notApplicable(r[col])), got = apply.filter((r) => has(col, r[col])).length, na = list.length - apply.length;
         const [code, name] = FLOWS[col];
-        const label = col === "mtd" ? "MTD (D0150 or D0268) received" : `${code} received`;
-        const sub = (col === "mtd" ? "Meter technical details, Methodia to confirm" : `${name}, ${need === N ? "needed to bill" : "expected"}`)
+        const label = col === "mtd" ? "MTD (D0150 or D0268) received" : col === "registration" ? "Registration (D0217 or IF-001) received" : `${code} received`;
+        const sub = (col === "mtd" ? "Meter technical details, Methodia to confirm" : col === "registration" ? "Needed to bill" : `${name}, ${need === N ? "needed to bill" : "expected"}`)
           + (na ? `; ${na} not applicable` : "");
         tiles.append(tile("jf-tile" + (need === N ? " need" : ""), `${got}/${apply.length}`, label, sub, col));
       }
@@ -268,10 +280,11 @@
         el("span", { class: "jf-fig", text: fig }), el("span", { class: "jf-tl", text: label }), el("span", { class: "jf-ts", text: sub }));
     }
     // A small size, so a box takes its column's width rather than setting it. A text box for the text and date columns (a date matches as shown, DD/MM/YYYY); a list for the
-    // lights: Billable's is All, Yes, No; a flow's is All and the values present.
+    // lights and the MHHS column: Billable's is All, Yes, No; a flow's is All and the values present;
+    // the MHHS column's is All and its three states.
     function filterBox(c, list, st) {
       const label = `Filter ${c.col === "billable" ? "Billable" : c.label}`;
-      if (c.kind !== "light") {
+      if (c.kind !== "light" && !c.options) {
         const box = el("input", { type: "text", class: "jf-ftext", "data-col": c.col, "aria-label": label, placeholder: c.kind === "date" ? "DD/MM/YYYY" : "Filter", autocomplete: "off", size: c.kind === "date" ? "10" : "6" });
         box.value = st.filt[c.col] || "";
         box.addEventListener("input", () => { st.filt[c.col] = box.value; drawRows(); });
@@ -304,7 +317,7 @@
       for (const c of cols) {
         const f = text(st.filt[c.col]).trim();
         if (!f) continue;
-        out = c.kind === "light" ? out.filter((r) => text(r[c.col]) === f) : out.filter((r) => shown(c, r).toLowerCase().includes(f.toLowerCase()));
+        out = c.kind === "light" || c.options ? out.filter((r) => text(r[c.col]) === f) : out.filter((r) => shown(c, r).toLowerCase().includes(f.toLowerCase()));
       }
       if (st.sort) {
         const c = cols.find((x) => x.col === st.sort.col), dir = st.sort.dir;
@@ -343,7 +356,7 @@
     }
     // A light: a green dot and wash for received (Yes), red for not yet (No), a hollow grey dot for
     // not applicable. The word is in the cell for screen readers and copying; the meter technical
-    // details show it, as it names the flow that came.
+    // details and the registration show it, as they name the flow that came.
     function light(c, r) {
       const v = text(r[c.col]);
       if (!v) return el("td", { class: "jf-l jf-blank", text: "–" });
@@ -352,7 +365,7 @@
       if (c.col === "billable" && v === "No" && text(r.missing)) tip += `. Missing: ${text(r.missing)}`;
       return el("td", { class: `jf-l jf-${kind}`, title: tip },
         el("span", { class: "jf-dot", "aria-hidden": "true" }),
-        el("span", { class: c.col === "mtd" ? "jf-lt" : "jf-sr", text: v }));
+        el("span", { class: NAMED.includes(c.col) ? "jf-lt" : "jf-sr", text: v }));
     }
 
     // ---------- Flows explained: jf_guide, the first time it opens in a session.

@@ -10,8 +10,9 @@
 // and jf_guide with a short placeholder explainer; nothing here is real.
 //
 // ?as=admin: the tab and its two menu items; one jf_meters call with no args; the five sub-tabs with
-// their counts; the Billable pills; each table's columns, needed and expected flows and lights; the
-// search, a Billable filter, a flow filter, the sort and Clear sort and filters; a pill opening its
+// their counts; the Billable pills; each table's columns, needed and expected flows and lights, the
+// registration naming what came, and the MHHS column on the electricity tables only; the search, a
+// Billable filter, a flow filter, the MHHS filter matching exactly, the sort and Clear sort and filters; a pill opening its
 // sub-tab; Refresh; an answer that arrives after a move is not drawn; Flows explained read once,
 // with its search, count, Open all and links that leave the address bar alone; a refusal after the
 // tick is taken away empties the tab; sign-out leaves no demo row in the page.
@@ -88,24 +89,24 @@ if (typeof window === "undefined") {
   // A pill as read: its name and its figure, with the gap the page draws between them.
   const pillText = (p) => (p ? txt(p.querySelector(".jf-pill-name")) + " " + txt(p.querySelector(".jf-pill-fig")) : "none");
   function done() { const pre = document.createElement("pre"); pre.id = "result"; pre.textContent = JSON.stringify({ as: location.search, results }); document.body.append(pre); }
-  const has = (col, v) => (col === "mtd" ? !!v && v !== "Not received" : v === "Yes");
+  const has = (col, v) => (["mtd", "registration"].includes(col) ? !!v && v !== "Not received" : v === "Yes");
   const lightKind = (col, v) => (v === "N/A" ? "jf-na" : has(col, v) ? "jf-yes" : "jf-no");
   const CATS = ["Traditional", "Advanced", "Smart", "Gas", "Unknown"];
   const TAB_LABELS = { Traditional: "Non-half-hourly (D0150)", Advanced: "Half-hourly capable (D0268)", Smart: "Smart", Gas: "Gas", Unknown: "Type not known" };
   const BASE = ["MPXN", "Business name", "Meter number", "Contract start", "Contract end", "Billable"];
   const FLOW_HEADS = {
-    Traditional: ["D0217 needed", "D0150 needed", "D0260 expected", "D0149 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected"],
-    Advanced: ["D0217 needed", "D0268 needed", "D0260 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected"],
-    Smart: ["D0217 needed", "MTD to confirm", "D0260 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected"],
+    Traditional: ["Registration needed", "D0150 needed", "D0260 expected", "D0149 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected", "IF-021 expected", "IF-040 expected"],
+    Advanced: ["Registration needed", "D0268 needed", "D0260 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected", "IF-021 expected", "IF-040 expected"],
+    Smart: ["Registration needed", "MTD to confirm", "D0260 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected", "IF-021 expected", "IF-040 expected", "IF-041 expected"],
     Gas: ["TMC with U06 needed", "ASN expected", "BRR expected"],
-    Unknown: ["D0217 needed", "D0260 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected"],
+    Unknown: ["Registration needed", "D0260 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected", "IF-021 expected", "IF-040 expected", "IF-041 expected"],
   };
   const FLOW_COLS = {
-    Traditional: ["f_d0217", "f_d0150", "f_d0260", "f_d0149", "f_d0311", "f_d0086", "f_d0010", "f_d0019"],
-    Advanced: ["f_d0217", "f_d0268", "f_d0260", "f_d0311", "f_d0086", "f_d0010", "f_d0019"],
-    Smart: ["f_d0217", "mtd", "f_d0260", "f_d0311", "f_d0086", "f_d0010", "f_d0019"],
+    Traditional: ["registration", "f_d0150", "f_d0260", "f_d0149", "f_d0311", "f_d0086", "f_d0010", "f_d0019", "f_if_021", "f_if_040"],
+    Advanced: ["registration", "f_d0268", "f_d0260", "f_d0311", "f_d0086", "f_d0010", "f_d0019", "f_if_021", "f_if_040"],
+    Smart: ["registration", "mtd", "f_d0260", "f_d0311", "f_d0086", "f_d0010", "f_d0019", "f_if_021", "f_if_040", "f_if_041"],
     Gas: ["f_tmc_u06", "f_asn", "f_brr"],
-    Unknown: ["f_d0217", "f_d0260", "f_d0311", "f_d0086", "f_d0010", "f_d0019"],
+    Unknown: ["registration", "f_d0260", "f_d0311", "f_d0086", "f_d0010", "f_d0019", "f_if_021", "f_if_040", "f_if_041"],
   };
   const ddmmyyyy = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : "–"; };
 
@@ -137,7 +138,8 @@ if (typeof window === "undefined") {
   // One sub-tab: its columns, rows, lights and tiles against the answer.
   function table(cat, rows) {
     const list = rows.filter((r) => r.meter_category === cat);
-    check(`${cat}: the columns`, JSON.stringify(heads()) === JSON.stringify([...BASE, ...FLOW_HEADS[cat]]), heads().join(" | "));
+    const mhhs = cat === "Gas" ? [] : ["MHHS"];
+    check(`${cat}: the columns`, JSON.stringify(heads()) === JSON.stringify([...BASE, ...FLOW_HEADS[cat], ...mhhs]), heads().join(" | "));
     check(`${cat}: one row per meter`, bodyRows().length === list.length, bodyRows().length + " of " + list.length);
     const cols = ["billable", ...FLOW_COLS[cat]];
     const bad = [];
@@ -147,8 +149,11 @@ if (typeof window === "undefined") {
       const tds = [...tr.children];
       if (txt(tds[3]) !== ddmmyyyy(r.contract_start_date) || txt(tds[4]) !== ddmmyyyy(r.contract_end_date)) bad.push("dates " + r.mpxn);
       cols.forEach((c, k) => { const td = tds[5 + k]; if (!td.classList.contains(lightKind(c, r[c])) || txt(td) !== r[c]) bad.push(`${r.mpxn} ${c}=${r[c]} ${td.className}`); });
+      if (mhhs.length && txt(tds[5 + cols.length]) !== r.mhhs_state) bad.push(`${r.mpxn} mhhs_state=${r.mhhs_state}`);
+      if (tds.length !== 5 + cols.length + mhhs.length) bad.push(`${r.mpxn} ${tds.length} cells`);
+      if (cat !== "Gas" && !tds[6].querySelector(".jf-lt")) bad.push(`${r.mpxn} registration not named`);
     }
-    check(`${cat}: dates as DD/MM/YYYY and a light for each flow`, !bad.length, bad.slice(0, 5).join("; "));
+    check(`${cat}: dates as DD/MM/YYYY, a light for each flow, the registration named, the MHHS state on electricity`, !bad.length, bad.slice(0, 5).join("; "));
     const tiles = $$("#jf .jf-tile");
     check(`${cat}: the Billable tile first, then a tile per flow`, tiles.length === 1 + FLOW_COLS[cat].length && txt(tiles[0].querySelector(".jf-tl")) === "Billable"
       && txt(tiles[0].querySelector(".jf-fig")) === `${list.filter((r) => r.billable === "Yes").length}/${list.length}`, tiles.map(txt).join(" | "));
@@ -180,6 +185,14 @@ if (typeof window === "undefined") {
     choose(flowSel, "N/A");
     check("a not applicable flow shows a hollow grey light", bodyRows().length === list.filter((r) => r.f_d0149 === "N/A").length && bodyRows().every((tr) => tr.children[9].classList.contains("jf-na")), bodyRows().length);
     choose($('#jf select.jf-fsel[data-col="f_d0149"]'), "");
+    const mSel = () => $('#jf select.jf-fsel[data-col="mhhs_state"]');
+    check("the MHHS filter offers All and the three states", mSel() && $$("option", mSel()).map(txt).join() === "All,Migrated,Not migrated,Unknown", mSel() ? $$("option", mSel()).map(txt).join() : "none");
+    for (const v of ["Migrated", "Not migrated"]) {
+      choose(mSel(), v);
+      const want = list.filter((r) => r.mhhs_state === v).length;
+      check(`the MHHS filter ${v} matches exactly`, want > 0 && bodyRows().length === want && bodyRows().every((tr) => txt(tr.lastElementChild) === v), `${bodyRows().length} of ${want}`);
+    }
+    choose(mSel(), "");
     const date = $('#jf input.jf-ftext[data-col="contract_start_date"]');
     type(date, "/03/2026");
     check("a date filter matches the date as shown", bodyRows().length >= 1 && bodyRows().every((tr) => txt(tr.children[3]).endsWith("/03/2026")), bodyRows().map((tr) => txt(tr.children[3])).join());
@@ -215,7 +228,7 @@ if (typeof window === "undefined") {
       return;
     }
     table("Traditional", rows);
-    check("a flow header names the flow in full", $('#jf th[data-col="f_d0217"]').title === "Registration confirmation" && $('#jf th[data-col="billable"]').title === "Billable: the meter has the flows needed to bill");
+    check("a flow header names the flow in full", /D0217 .*IF-001/.test($('#jf th[data-col="registration"]').title) && $('#jf th[data-col="f_if_021"]').title === "Half-hourly usage (MHHS)" && $('#jf th[data-col="billable"]').title === "Billable: the meter has the flows needed to bill");
     check("a meter with two meter numbers shows one to a line", bodyRows().some((tr) => tr.children[2].querySelector("br")));
     await filtersAndSort(rows);
     $('#jf button.jf-pill[data-cat="Smart"]').click();
