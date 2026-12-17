@@ -92,7 +92,7 @@ if (typeof window === "undefined") {
   const has = (col, v) => (["mtd", "registration"].includes(col) ? !!v && v !== "Not received" : v === "Yes");
   const lightKind = (col, v) => (v === "N/A" ? "jf-na" : has(col, v) ? "jf-yes" : "jf-no");
   const CATS = ["Traditional", "Advanced", "Smart", "Gas", "Unknown"];
-  const TAB_LABELS = { Traditional: "Non-half-hourly (D0150)", Advanced: "Half-hourly capable (D0268)", Smart: "Smart", Gas: "Gas", Unknown: "Type not known" };
+  const TAB_LABELS = { Traditional: "Non-half-hourly", Advanced: "Half-hourly", Smart: "Smart", Gas: "Gas", Unknown: "Type not known" };
   const BASE = ["MPXN", "Business name", "Meter number", "Contract start", "Contract end", "Billable"];
   const FLOW_HEADS = {
     Traditional: ["Registration needed", "D0150 needed", "D0260 expected", "D0149 expected", "D0311 expected", "D0086 expected", "D0010 expected", "D0019 expected", "IF-021 expected", "IF-040 expected"],
@@ -238,7 +238,7 @@ if (typeof window === "undefined") {
     check("Smart: the meter technical details show what came", bodyRows().every((tr) => tr.children[7].querySelector(".jf-lt")));
     subTab("Advanced").click();
     table("Advanced", rows);
-    check("Half-hourly capable: capable does not mean settled half-hourly", /does not mean they are settled half-hourly/.test(txt($("#jf .jf-panel"))));
+    check("Half-hourly: the D0268 puts a meter here and the MHHS column shows settlement", /their HH meter details \(D0268\) have arrived\. The MHHS column shows whether each one is settled half-hourly yet\./.test(txt($("#jf .jf-panel"))) && txt($("#jf .jf-panel h2")) === "Half-hourly meters", txt($("#jf .jf-panel h2")));
     subTab("Gas").click();
     table("Gas", rows);
     subTab("Unknown").click();

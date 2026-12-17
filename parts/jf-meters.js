@@ -39,12 +39,13 @@
     const MHHS_LINE = "For a meter that has moved to MHHS (the MHHS column says Migrated), D0086 and D0019 stop and show N/A when none came: half-hourly usage (IF-021) and annual consumption (IF-040) take their place. For a meter not yet migrated, the IF columns show N/A.";
     const REG = "Needed to bill: a registration, which is a D0217 confirmation or, for a meter moving to MHHS, an IF-001 change of supplier,";
     const TYPES = [
-      { cat: "Traditional", tab: "Non-half-hourly (D0150)", pill: "Non-half-hourly", heading: "Non-half-hourly meters (D0150)",
+      { cat: "Traditional", tab: "Non-half-hourly", pill: "Non-half-hourly", heading: "Non-half-hourly meters",
         flows: [["registration", N], ["f_d0150", N], ["f_d0260", E], ["f_d0149", E], ["f_d0311", E], ["f_d0086", E], ["f_d0010", E], ["f_d0019", E], ["f_if_021", E], ["f_if_040", E]],
-        intro: [`${REG} and the NHH meter details (D0150). The other flows are expected for a new non-half-hourly meter: without readings, a bill is estimated.`, MHHS_LINE] },
-      { cat: "Advanced", tab: "Half-hourly capable (D0268)", pill: "Half-hourly capable", heading: "Half-hourly capable meters (D0268)",
+        intro: ["These meters do not record half-hourly data. They are here because their NHH meter details (D0150) have arrived.",
+          `${REG} and the NHH meter details (D0150). The other flows are expected for a new non-half-hourly meter: without readings, a bill is estimated.`, MHHS_LINE] },
+      { cat: "Advanced", tab: "Half-hourly", pill: "Half-hourly", heading: "Half-hourly meters",
         flows: [["registration", N], ["f_d0268", N], ...ELEC_EXPECTED],
-        intro: ["These meters can record half-hourly data. That does not mean they are settled half-hourly.",
+        intro: ["These meters record half-hourly data. They are here because their HH meter details (D0268) have arrived. The MHHS column shows whether each one is settled half-hourly yet.",
           `${REG} and the HH meter details (D0268). How Jellyfish read these meters is still to be confirmed.`, MHHS_LINE] },
       { cat: "Smart", tab: "Smart", pill: "Smart", heading: "Smart meters",
         flows: [["registration", N], ["mtd", "confirm"], ...ELEC_EXPECTED, ["f_if_041", E]],
@@ -55,7 +56,7 @@
         intro: ["Needed to bill: a TMC file with a U06 record, which is the gas registration and carries the meter details. One sample is behind this rule. Calorific values (SC9) are also needed but arrive monthly for all sites, not per meter. Which gas file brings the opening read is not established."] },
       { cat: "Unknown", tab: "Type not known", pill: "Type not known", heading: "Electricity meters, type not known yet",
         flows: [["registration", N], ...ELEC_EXPECTED, ["f_if_041", E]],
-        intro: ["No NHH meter details (D0150) or HH meter details (D0268) have arrived for these meters, so a non-half-hourly meter cannot be told from a half-hourly capable one, and none of them can be billed yet. The type and its needed flow become clear when one of those arrives.", MHHS_LINE] },
+        intro: ["No NHH meter details (D0150) or HH meter details (D0268) have arrived for these meters, so a non-half-hourly meter cannot be told from a half-hourly one, and none of them can be billed yet. The type and its needed flow become clear when one of those arrives.", MHHS_LINE] },
     ];
     const BILLABLE_TIP = "Billable: the meter has the flows needed to bill";
     // The columns every table starts with, then the type's flows.
